@@ -14,7 +14,7 @@ const MAIN = path.join(__dirname, "..", "main.js");
 // internal names re-exported for the tests; a name that no longer exists comes back undefined
 const INTERNALS = [
   "awaitingReply", "pendingQuestionFrom", "askingPart", "activityLog", "lastToolCall", "mergeSubs", "describeTask", "toolTarget", "toolTokens", "estimateTokens",
-  "delegationsFrom", "act", "onPanelInvoke", "onLoad", "onUnload", "poll", "loop", "pollSoon",
+  "delegationsFrom", "act", "onPanelInvoke", "onLoad", "onUnload", "poll", "loop", "pollSoon", "idleMs",
 ];
 
 /** Compile a fresh copy of main.js bound to `pi`. Returns `{ ...exports, __t }`. */
@@ -46,7 +46,7 @@ function permissionError(permission = "desktop.control") {
 /**
  * A fake `pi` with spies. `respond(request)` answers pi.desktop.invoke; it may throw/reject.
  */
-function fakePi({ respond = () => ({}), active = null, settings = { autoOpen: "working" }, nativeShown = true, locale = "en" } = {}) {
+function fakePi({ respond = () => ({}), active = null, settings = { autoOpen: "working" }, nativeShown = true, locale = "en", capabilities = { sessionUserMessagePersisted: true } } = {}) {
   const invocations = [];
   const suggestions = [];
   const reveals = [];
@@ -71,7 +71,7 @@ function fakePi({ respond = () => ({}), active = null, settings = { autoOpen: "w
       showNativeNotification: async (n) => { if (nativeShown) notifications.push({ kind: "native", ...n }); return { shown: nativeShown, permission: nativeShown ? "granted" : "denied" }; },
       notify: async (n) => { notifications.push({ kind: "notice", ...n }); },
     },
-    app: { getLocale: async () => locale },
+    app: { getLocale: async () => locale, getCapabilities: async () => capabilities },
     plugin: { getSettings: async () => settings },
     commands: {
       register: async (c) => { registered.push(c); },

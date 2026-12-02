@@ -268,15 +268,43 @@ describe("poll: host failures", () => {
 });
 
 describe("lifecycle", () => {
-  it("onLoad registers three events and the command; onUnload removes the same handlers", async () => {
+  it("onLoad registers five events and the command; onUnload removes the same handlers", async () => {
     const { pi, main } = fresh({ respond: host({ sessions: [] }) });
     await main.onLoad();
-    assert.deepEqual(pi.on.map(([n]) => n).sort(), ["plugin:settingsChanged", "session:activated", "session:turnEnded"]);
+    assert.deepEqual(pi.on.map(([n]) => n).sort(), [
+      "plugin:settingsChanged", "session:activated", "session:turnEnded", "session:turnStarted", "session:userMessagePersisted",
+    ]);
     assert.deepEqual(pi.registered.map((c) => c.id), ["neural-radar.open"]);
     await main.onUnload();
     assert.equal(pi.off.length, pi.on.length);
     for (const [name, fn] of pi.on) assert.ok(pi.off.some(([n, f]) => n === name && f === fn), `${name} not removed`);
     assert.deepEqual(pi.unregistered, ["neural-radar.open"]);
+  });
+
+  it("a turn start polls at once", async () => {
+    const { pi, main } = fresh({ respond: host({ sessions: [] }) });
+    await main.onLoad();
+    pi.invocations.length = 0;
+    pi.on.find(([n]) => n === "session:turnStarted")[1]({ sessionId: "s1", turnId: "t1" });
+    await sleep(300);
+    assert.ok(pi.ops().includes("session/list"));
+  });
+
+  it("idle poll slows to 20 s only when the host sends turn events", async () => {
+    for (const [capabilities, idle] of [
+      [{ sessionUserMessagePersisted: true }, 20000],
+      [{ sessionUserMessagePersisted: false }, 6000],
+      [null, 6000],
+    ]) {
+      const { main, t } = fresh({ respond: host({ sessions: [] }), capabilities });
+      await main.onLoad();
+      assert.equal(t.idleMs(false), idle, JSON.stringify(capabilities));
+      assert.equal(t.idleMs(true), 2000);
+    }
+    const { pi, main, t } = fresh({ respond: host({ sessions: [] }) });
+    pi.app.getCapabilities = () => Promise.reject(new Error("no such api"));
+    await assert.doesNotReject(main.onLoad());
+    assert.equal(t.idleMs(false), 6000);
   });
 
   it("onUnload stops the poll timer", async () => {
