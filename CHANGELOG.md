@@ -1,12 +1,16 @@
 # Changelog
 
-## 0.45.3
+## 0.46.0
 
-### Fixes
+### Breaking changes
 
-- **view:** keep the drawer open when clicking the open agent's tooltip (`7f80e24`)
-- **view:** keep the drawer open after sending a message (`05ee161`)
+- react to turn starts at once and require PI-Desktop 0.24 (`aa130da`)
 
 ### Documentation
 
-- **readme:** describe tooltip clicks and sending with the drawer open (`903f9e3`)
+- **readme:** describe turn events, allow until quit and 0.24 requirement (`4ae5ea2`)
+- **security:** add session.observe and the new poll timing (`5b2522f`)
+
+### Tests
+
+- **tests:** cover turn-start events and the idle poll delay (`4ea7baf`)
