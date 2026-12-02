@@ -91,8 +91,8 @@ drawer from a subagent unfolds Subagents on it. The drawer offers:
 - **Allow once / Allow for this chat / Deny** a tool waiting for your permission; the drawer shows
   the tool, its risk, the reason and the arguments, and which subagent asks
 - Answering a question card and answering a permission prompt go through PI-Desktop's own
-  confirmation: it asks you to allow each one before it reaches the agent. Both need PI-Desktop
-  0.23 or later; on an older version the drawer shows the question and sends you to the session
+  confirmation before they reach the agent. For question cards it offers **Allow until quit**, so
+  it asks only once per PI-Desktop run; each permission prompt answer is confirmed on its own
 - **Reply**: when an agent ended its turn asking you something, the drawer shows what it asked and
   your reply goes straight to it
 - **Approve / Reject** a Plan or Goal that is waiting for you. Approving runs it in the session's
@@ -113,6 +113,7 @@ drawer from a subagent unfolds Subagents on it. The drawer offers:
 | `ui.view` | the radar view in the work panel, and opening it automatically |
 | `desktop.control` | reading sessions, agent status, subagents, pending plans, question cards and permission prompts; switching session, sending a message, approving a plan, answering a question card or permission prompt, stopping an agent |
 | `notify` | a system notification and an in-app notice when an agent needs you |
+| `session.observe` | knowing at once when a turn starts (only session and turn ids), instead of polling often |
 
 `desktop.control` is a high-risk permission: it lets the plugin act on your sessions. The plugin only
 acts on a session when you click a button in the drawer; everything else it does is read-only,
@@ -161,15 +162,15 @@ Details for reviewers, including every host operation it calls, are in
   agent waiting for your reply stays up to 2 hours, or until you open its session and leave it
   without replying: then it counts as finished. Subagents from an earlier turn only stay while
   they are still running.
-- **Question cards and permission prompts need PI-Desktop 0.23 or later.** The radar reads them
-  with `agent/pendingInteractive` while an agent runs (no event tells plugins about them, so they
-  show within one poll, about 2 s). On an older PI-Desktop, which lacks that operation, a question
-  card is read from the transcript and can only be answered in the session, and permission
-  prompts are not visible at all. The drawer shows one question card and one permission prompt
-  per session at a time, the oldest first; the next one follows once it is answered.
+- **Question cards and permission prompts show within one poll (about 2 s).** The radar reads them
+  with `agent/pendingInteractive` while an agent runs; no event tells plugins about them. The
+  drawer shows one question card and one permission prompt per session at a time, the oldest
+  first; the next one follows once it is answered.
 - Per-subagent stop is not available to plugins; Stop and Abort act on the whole agent.
-- The radar polls (every 2 s while an agent runs, every 6 s otherwise) because the host sends
-  plugins no "turn started" event. The view refreshes every second while shown and every 5 s
+- **Needs PI-Desktop 0.24 or later.** A turn starting or ending makes the radar look at once
+  (`session:turnStarted`, `session:turnEnded`). Between those it polls every 2 s while an agent
+  runs, to follow subagents, question cards and permission prompts, and every 20 s while all is
+  idle. The view refreshes every second while shown and every 5 s
   while the work panel hides it.
 - **Updates.** PI-Desktop loads the updated plugin at once, but keeps an open radar view's old page
   running. The view sees the new version in the plugin's state and reloads itself (it waits
