@@ -13,8 +13,10 @@
  *   session/open, agent/prompt, agent/stop, agent/abort          — act on the user's click
  *   plans/resolve, agent/askTool/resolve, tool/resolvePermission — "dangerous": sent with
  *                                     confirm; the host asks the user to allow each call
- * The host has no "turn started" event for plugins, so the radar polls. It polls fast while
- * something is running and slowly while everything is idle.
+ * The host announces turn starts (`session:turnStarted`, `session:userMessagePersisted`, both need
+ * `session.observe`, PI-Desktop 0.24+) and turn ends; each one polls at once. Between events the
+ * radar polls fast (2 s) while something runs, to follow subagents, question cards and permission
+ * prompts, which have no event, and slowly (20 s; 6 s without turn events) while all is idle.
  * When an agent starts needing you, a system notification tells you (`notify`; an in-app notice
  * when the system does not show it), unless the `notify` setting is off.
  *
@@ -28,7 +30,10 @@
 
 const VIEW_ID = "radar";
 const FAST_MS = 2000;
-const SLOW_MS = 6000;
+const SLOW_MS = 6000; // idle poll when the host sends no turn events
+const EVENT_IDLE_MS = 20 * 1000; // idle poll when turn starts arrive as events
+// a turn starting, a prompt being saved, a turn ending or a session switch polls at once
+const TURN_EVENTS = ["session:turnStarted", "session:userMessagePersisted", "session:turnEnded", "session:activated"];
 const LIST_MS = 10 * 1000; // the session list is refreshed this often (and on host events)
 const RECENT_MS = 10 * 60 * 1000; // a finished agent stays on the radar this long
 const REPLY_KEEP_MS = 2 * 60 * 60 * 1000; // an agent waiting for your reply stays this long
@@ -49,6 +54,7 @@ let lastReveal = 0;
 let firstPoll = true;
 let inFlight = false;
 let rerun = false;
+let turnEvents = false; // the host sends turn-start events (see hasTurnEvents)
 const outbox = new Map(); // sessionId → [{ id, text, t }]: messages waiting for the turn to end
 let outboxSeq = 0;
 let events = []; // recent deliveries of queued messages, for the view: { id, kind, sessionId, text, t }
@@ -823,7 +829,11 @@ async function loop() {
   }
   if (stopped) return;
   if (rerun) { rerun = false; timer = setTimeout(loop, 0); return; }
-  timer = setTimeout(loop, busy ? FAST_MS : SLOW_MS);
+  timer = setTimeout(loop, idleMs(busy));
+}
+/** Delay before the next poll: fast while an agent runs; slower when idle, slowest with turn events. */
+function idleMs(busy) {
+  return busy ? FAST_MS : turnEvents ? EVENT_IDLE_MS : SLOW_MS;
 }
 function pollSoon() {
   if (stopped) return;
@@ -1044,15 +1054,28 @@ async function saveAvatar(image) {
 
 const onSettings = () => { void readSettings(); };
 
+/**
+ * Whether the host sends `session:turnStarted` / `session:userMessagePersisted` to this plugin
+ * (PI-Desktop 0.24+ with `session.observe` granted). Only then may the idle poll slow down.
+ */
+async function hasTurnEvents() {
+  try {
+    const caps = await pi.app.getCapabilities?.();
+    return caps?.sessionUserMessagePersisted === true;
+  } catch {
+    return false;
+  }
+}
+
 async function onLoad() {
   stopped = false;
   firstPoll = true;
   timer = setTimeout(loop, 800);
   avatarJob = loadAvatar();
   await readSettings();
+  turnEvents = await hasTurnEvents();
   pi.events.on("plugin:settingsChanged", onSettings);
-  pi.events.on("session:turnEnded", pollSoon);
-  pi.events.on("session:activated", pollSoon);
+  for (const name of TURN_EVENTS) pi.events.on(name, pollSoon);
   try {
     await pi.commands.register({
       id: "neural-radar.open",
@@ -1069,8 +1092,7 @@ async function onUnload() {
   stopped = true;
   clearTimeout(timer);
   pi.events.off("plugin:settingsChanged", onSettings);
-  pi.events.off("session:turnEnded", pollSoon);
-  pi.events.off("session:activated", pollSoon);
+  for (const name of TURN_EVENTS) pi.events.off(name, pollSoon);
   await pi.commands.unregister("neural-radar.open").catch(() => {});
 }
 
