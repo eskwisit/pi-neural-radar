@@ -40,6 +40,7 @@ below). The review still has to treat it as High: the tier is about capability, 
 | | | `plans/resolve` **sent with `confirm: true`** | `act()` with action `plan` (Approve or Reject) |
 | | | `agent/askTool/resolve` **sent with `confirm: true`** | `act()` with action `answer` (Answer or Decline) |
 | | | `tool/resolvePermission` **sent with `confirm: true`** | `act()` with action `permission` (Allow once, Allow for this chat, Deny) |
+| `session.observe` | Turn-start events, so the radar polls at once when a turn starts and only every 20 s while all is idle | `pi.events.on("session:turnStarted" / "session:userMessagePersisted", pollSoon)`; the payload (`sessionId`, `turnId`, `messageId`) is not read; `pi.app.getCapabilities()` tells whether the events are delivered | `onLoad()`, `hasTurnEvents()` |
 
 Host APIs called without a permission of their own (base plugin API, as far as the author knows; a
 reviewer should confirm this against host policy):
@@ -82,7 +83,7 @@ action were removed so that the manifest uses only permissions the audit knows. 
 | Stop a turn | drawer **Stop**, then **Confirm stop** → `act({ action: "stop" })` | sessionId | `agent/stop` | `desktop.control` | **two clicks within 3 s**; disabled while the agent is finished or waiting for your reply | one call; the whole agent (no per-subagent stop) | none |
 | Abort a turn | drawer **Abort**, then **Confirm abort** → `act({ action: "abort" })` | sessionId | `agent/abort` | `desktop.control` | **two clicks within 3 s**; disabled as for Stop | one call | none |
 | React to host events | `pi.events.on` → `pollSoon()` / `readSettings()` | none | schedules a poll 150 ms later, or re-reads the setting | none | none | at most one poll in flight (`inFlight`, `rerun`) | `onUnload()` calls `pi.events.off` with the same handlers |
-| Polling timer | `onLoad()` → `loop()` | none | `setTimeout(loop, …)` | none | none | first poll after 0.8 s; then every **2 s** while an agent runs (`FAST_MS`), **6 s** otherwise (`SLOW_MS`) | `onUnload()` sets `stopped` and clears the timer; a poll still in flight does not reschedule |
+| Polling timer | `onLoad()` → `loop()` | none | `setTimeout(loop, …)` | none | none | first poll after 0.8 s; then every **2 s** while an agent runs (`FAST_MS`), **20 s** otherwise when the host delivers turn-start events (`EVENT_IDLE_MS`), else **6 s** (`SLOW_MS`) | `onUnload()` sets `stopped` and clears the timer; a poll still in flight does not reschedule |
 
 ### Untrusted text
 
@@ -99,12 +100,12 @@ The audit reports the `setInterval` in `views/index.html`. The same pattern also
 manifest's `activationEvents: ["onStartup"]`; that was not reported in this run, but it is explained
 here as well.
 
-- `onStartup` is needed because the host gives plugins no "turn started" event. The radar has to
+- `onStartup` is needed because turn-start events reach only a loaded plugin. The radar has to
   watch from startup to open itself when an agent starts working. It does not install a service,
   startup task or anything outside PI-Desktop. It runs only while PI-Desktop runs and the plugin
   is enabled.
 - `main.js` uses a single `setTimeout` chain (`loop()`), never `setInterval`. Each poll schedules
-  the next one: 2 s while an agent runs, 6 s otherwise. `onUnload()` stops it (see the tests).
+  the next one: 2 s while an agent runs, 20 s otherwise (6 s without turn-start events). `onUnload()` stops it (see the tests).
 - `views/index.html` runs a 250 ms `setInterval` that redraws the animation when Chromium pauses
   `requestAnimationFrame` for a docked webview. It returns at once while the view has no size
   (hidden panel). Its `radar.state` pull runs every 1 s while shown and every 5 s while hidden.
@@ -168,9 +169,10 @@ here as well.
 
 ## Known limits
 
-- Question cards an agent opens mid-turn (`asktool`) and tool-permission prompts need PI-Desktop
-  0.23 or later (`agent/pendingInteractive`). Before that, a question card is read from the
-  transcript and can only be answered in the session, and permission prompts are not visible.
+- Question cards an agent opens mid-turn (`asktool`) and tool-permission prompts have no host
+  event; they are read with `agent/pendingInteractive` on each 2 s poll of a running agent.
+- The plugin needs PI-Desktop 0.24 or later (`session.observe` is unknown to older hosts, which
+  refuse the manifest).
 - Stop and Abort act on the whole agent. There is no per-subagent stop for plugins.
 - "Needs your reply" is a heuristic over the agent's last message: closing paragraph, `?` or an
   asking phrase. Code blocks, inline code, tables and headings are ignored.
