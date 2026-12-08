@@ -400,7 +400,7 @@ const TIP_BG = 0.82; // tooltip background opacity; it fades to 1 while the agen
 const HANDOFF = '#8fb8ff'; // agent hands a task to a subagent
 
 const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false }); // opaque: the backdrop covers every pixel
 let W = 0, H = 0, DPR = 1, K = 1;
 
 // ---------- helpers ----------
@@ -459,7 +459,8 @@ function farDist() {
 }
 
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  // 1.5× is still sharp for thin lines and dots, and fills about 44% fewer pixels than 2× on retina
+  DPR = Math.min(window.devicePixelRatio || 1, 1.5);
   W = innerWidth; H = innerHeight;
   canvas.width = W * DPR; canvas.height = H * DPR;
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
@@ -616,7 +617,8 @@ async function pull() {
 }
 
 // ---------- graph ----------
-let nodes = [], edges = [], adj = [], frameNo = 0;
+let nodes = [], edges = [], adj = [], graphShape = '', graphAt = 0;
+let lively = true, lastSig = 0; // something moves: draw at FPS_LIVELY, else FPS_CALM
 const MAX_DEG = 4;
 function buildGraph() {
   for (const p of filler) p.off = p.x < -90 || p.x > W + 90 || p.y < -90 || p.y > H + 90;
@@ -819,7 +821,9 @@ function update(dt, t) {
     for (const s of onRadar(a)) { for (const p of s.pts) place(p, s.x, s.y, K); s.hub.x = s.x; s.hub.y = s.y; }
   }
 
-  if (frameNo++ % 3 === 0 || !edges.length) buildGraph(); // the mesh changes slowly
+  // the mesh changes slowly: rebuild it a few times a second, or at once when clusters come or go
+  const shape = W + 'x' + H + ':' + agents.map(a => a.id + '/' + onRadar(a).length).join();
+  if (!edges.length || shape !== graphShape || t - graphAt > (lively ? 0.25 : 0.5)) { graphShape = shape; graphAt = t; buildGraph(); }
 
   // fire
   for (const a of agents) {
@@ -852,6 +856,14 @@ function update(dt, t) {
     if (sp.onArrive && sp.s >= L - (sp.reach || 0)) { sp.onArrive(); sp.onArrive = null; }
     if (sp.s >= L + 60) spikes.splice(i, 1);
   }
+  // anything visibly moving or fading keeps the frame rate up; the slow idle drift alone does not
+  let sig = box.x + box.y + box.w + box.h + 100 * (you.flash + meHov);
+  for (const a of agents) {
+    sig += a.x + a.y + 100 * (a.attention + a.flash + (a.tipBg || 0));
+    for (const s of a.subs) sig += (s.x || 0) + (s.y || 0) + 100 * s.vis;
+  }
+  lively = spikes.length > 0 || !!hover || !(Math.abs(sig - lastSig) < 0.05);
+  lastSig = sig;
 }
 function pathLen(path) { let L = 0; for (let i = 1; i < path.length; i++) L += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y); return L; }
 
@@ -872,35 +884,61 @@ function isDim(p) {
 // how much of a point is left: a finished subagent's cluster fades away, everything else is whole
 function visOf(p) { return p.owner?.vis ?? 1; }
 
-function draw(time) {
-  ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, W, H);
-  {
-    const R0 = farDist();
-    const g1 = ctx.createRadialGradient(you.x, you.y, 0, you.x, you.y, R0 * 0.6);
+// The backdrop (two soft glows around you) only changes when you move or the page resizes: it is
+// painted once into an offscreen canvas and copied each frame instead of filling gradients anew.
+const backdrop = document.createElement('canvas'), bctx = backdrop.getContext('2d', { alpha: false });
+let backdropKey = '';
+function drawBackdrop() {
+  if (!W || !H) return; // a hidden 0×0 page: an empty canvas cannot be drawn
+  const R0 = farDist(), key = `${W}|${H}|${DPR}|${Math.round(you.x)}|${Math.round(you.y)}|${Math.round(R0)}`;
+  if (key !== backdropKey) {
+    backdropKey = key;
+    const bw = Math.floor(W * DPR), bh = Math.floor(H * DPR);
+    if (backdrop.width !== bw || backdrop.height !== bh) { backdrop.width = bw; backdrop.height = bh; }
+    bctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    bctx.fillStyle = '#050507'; bctx.fillRect(0, 0, W, H);
+    const g1 = bctx.createRadialGradient(you.x, you.y, 0, you.x, you.y, R0 * 0.6);
     g1.addColorStop(0, 'rgba(124,58,237,0.20)'); g1.addColorStop(1, 'rgba(124,58,237,0)');
-    ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
-    const g2 = ctx.createRadialGradient(you.x, you.y, R0 * 0.55, you.x, you.y, R0 * 1.35);
+    bctx.fillStyle = g1; bctx.fillRect(0, 0, W, H);
+    const g2 = bctx.createRadialGradient(you.x, you.y, R0 * 0.55, you.x, you.y, R0 * 1.35);
     g2.addColorStop(0, 'rgba(16,185,129,0)'); g2.addColorStop(0.45, 'rgba(16,185,129,0.07)'); g2.addColorStop(1, 'rgba(16,185,129,0)');
-    ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+    bctx.fillStyle = g2; bctx.fillRect(0, 0, W, H);
   }
+  ctx.drawImage(backdrop, 0, 0, W, H);
+}
+const EDGE_STEPS = 64, COLOR_STEPS = 32; // rounding of edge alpha and colour for batched strokes
+
+function draw(time) {
+  drawBackdrop();
   const maxD = farDist() * 1.1;
   const focus = selected ? agents.find(a => a.id === selected) : hover?.a || null;
 
-  // connections
-  ctx.lineCap = 'round';
+  // connections, batched: colour and alpha are rounded to small steps, so the whole mesh takes a
+  // few dozen strokes instead of one per edge
+  ctx.lineCap = 'round'; ctx.lineWidth = 0.8;
+  const lines = new Map();
   for (const e of edges) {
     if (e.a.hidden || e.b.hidden) continue;
     const mx = (e.a.x + e.b.x) / 2, my = (e.a.y + e.b.y) / 2;
-    const [r, g, b] = grad(Math.hypot(mx - you.x, my - you.y) / maxD);
     let alpha = 0.1 + 0.34 * Math.pow(1 - clamp(e.d, 0, 1), 0.7);
     if (!e.a.owner && !e.b.owner) alpha *= edgeFade(mx, my);
     if (alpha < 0.004) continue;
     if (isDim(e.a) && isDim(e.b)) alpha *= 0.45;
     alpha *= Math.min(visOf(e.a), visOf(e.b)); // a finished subagent fades out with its links
     if (focus && (ownerAgent(e.a) === focus || ownerAgent(e.b) === focus)) alpha = Math.min(0.85, alpha * 2.4);
-    ctx.strokeStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-    ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke();
+    const ai = Math.round(alpha * EDGE_STEPS);
+    if (!ai) continue;
+    const key = Math.round(clamp(Math.hypot(mx - you.x, my - you.y) / maxD, 0, 1) * COLOR_STEPS) * 1024 + ai;
+    let list = lines.get(key);
+    if (!list) lines.set(key, list = []);
+    list.push(e.a.x, e.a.y, e.b.x, e.b.y);
+  }
+  for (const [key, list] of lines) {
+    const [r, g, b] = grad((key >> 10) / COLOR_STEPS);
+    ctx.strokeStyle = `rgba(${r},${g},${b},${((key & 1023) / EDGE_STEPS).toFixed(3)})`;
+    ctx.beginPath();
+    for (let i = 0; i < list.length; i += 4) { ctx.moveTo(list[i], list[i + 1]); ctx.lineTo(list[i + 2], list[i + 3]); }
+    ctx.stroke();
   }
 
   // signals: a bright segment that runs along real edges of the mesh
@@ -930,31 +968,56 @@ function draw(time) {
   }
 
   // points
-  const drawPoint = (p, alpha = 0.9) => {
+  // a point's look: [radius, colour, alpha], or null when it is not drawn
+  const pointOf = (p, alpha = 0.9) => {
     let r = p.r, col = '#ffffff';
+    if (p.owner === you && p.hub) return null; // your circle is drawn by drawMe
     if (isDim(p)) alpha = Math.min(alpha, 0.4);
     alpha *= visOf(p);
-    if (alpha < 0.01) return;
-    if (!p.owner) { alpha *= edgeFade(p.x, p.y); if (alpha < 0.01) return; }
+    if (alpha < 0.01) return null;
+    if (!p.owner) { alpha *= edgeFade(p.x, p.y); if (alpha < 0.01) return null; }
     if (p.hub && p.owner !== you) {
       const o = p.owner;
       col = ST[o.status] || '#ffffff';
       if (waits(o)) r = p.r + 1.2 * (0.5 + 0.5 * Math.sin(time * 3 + o.seed));
       if (o.flash) r += o.flash * 1.8;
     }
-    if (p.owner === you && p.hub) return; // your circle is drawn by drawMe
-    ctx.globalAlpha = alpha; ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+    return [r, col, alpha];
   };
-  for (const p of nodes) if (!p.hidden) drawPoint(p);
+  const drawPoint = (p, alpha) => {
+    const q = pointOf(p, alpha);
+    if (!q) return;
+    ctx.globalAlpha = q[2]; ctx.fillStyle = q[1];
+    ctx.beginPath(); ctx.arc(p.x, p.y, q[0], 0, 7); ctx.fill();
+  };
+  // batched: one path per fill colour and alpha step instead of one draw call per point
+  const dots = new Map();
+  for (const p of nodes) {
+    if (p.hidden) continue;
+    const q = pointOf(p);
+    if (!q) continue;
+    const key = q[1] + '|' + Math.round(q[2] * 64);
+    let list = dots.get(key);
+    if (!list) dots.set(key, list = []);
+    list.push(p.x, p.y, q[0]);
+  }
+  for (const [key, list] of dots) {
+    const [col, ai] = key.split('|');
+    ctx.globalAlpha = ai / 64; ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i < list.length; i += 3) { ctx.moveTo(list[i] + list[i + 2], list[i + 1]); ctx.arc(list[i], list[i + 1], list[i + 2], 0, 7); }
+    ctx.fill();
+  }
   ctx.globalAlpha = 1;
   // repaint an agent's (or your) own cluster over the labels beneath it, so it keeps its layer
   const redrawCluster = o => {
     ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath();
     for (const e of edges) {
       if (e.a.owner !== o || e.b.owner !== o || e.a.hidden || e.b.hidden) continue;
-      ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke();
+      ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y);
     }
+    ctx.stroke();
     for (const p of o.pts) if (!p.hidden) drawPoint(p);
     ctx.globalAlpha = 1;
   };
@@ -1144,12 +1207,22 @@ function step() {
   // the work panel may mount this page hidden (0×0) and later show it without a resize event
   if (innerWidth !== W || innerHeight !== H) resize();
   const t = now();
-  const dt = Math.min(0.05, t - last); last = t;
+  const dt = Math.min(0.1, t - last); last = t;
   update(dt, t);
   draw(t);
   lastStep = performance.now();
 }
-function frame() { step(); requestAnimationFrame(frame); }
+// Frame budget: smooth while something moves, a slow drift otherwise. Idle drift is a few pixels
+// per second, so the calm rate looks the same at a fraction of the CPU and GPU work. The display
+// may run at 60–120 Hz; frames in between are skipped before any work is done.
+const FPS_LIVELY = 30, FPS_CALM = 12;
+let lastFrame = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (ts - lastFrame < 1000 / (lively ? FPS_LIVELY : FPS_CALM) - 2) return;
+  lastFrame = ts;
+  step();
+}
 // The host can attach this page without telling Chromium it became visible, which pauses
 // requestAnimationFrame. A timer keeps the picture alive until animation frames resume.
 // It only runs while the page has a size: a hidden work panel is 0×0 and needs no drawing.
