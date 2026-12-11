@@ -348,7 +348,9 @@ function mainAgent(sessionId, key, subs, messages, model, effort, active) {
     session: sessionId,
     parent: sessionId,
     child: true,
-    title: "", // the view names it "Main agent" in the user's language
+    // named after the agents it delegated to (their Task roles); with no role the view names it
+    // "Main agent" in the user's language
+    title: [...new Set(subs.map((x) => str(x.role)).filter(Boolean))].join(", "),
     desc: clipText(cleanLine(said), 48),
     task: said,
     status: subs.some((x) => x.status === "run") ? "run" : "done",
