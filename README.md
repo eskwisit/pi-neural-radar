@@ -14,7 +14,7 @@ A live neural map of your PI-Desktop agents and their subagents, shown in the se
   that turn gets its own main-agent cluster next to its session, with a link to it, and its
   subagents fan around it. It has the name of the agents it delegated to (their roles), or
   "Main agent" when they have no role. Its drawer shows your message of that turn, its subagents and its
-  activity. To send a message to it or stop it, use the session.
+  activity. To send a message to it or stop it, open the session.
 - **Subagent fans widen.** Behind an agent with more than 3 subagents, the fan opens wider and
   further out so up to 6 subagents stay readable, and the agent stays far enough from the edge.
 - **Finished subagents fade away.** A subagent that is done or stopped stays on the radar for 2
@@ -72,8 +72,8 @@ glowing neuron core.
 
 ## Stepping in
 
-Click an agent (its neuron, its tooltip or one of its subagents) to open its session in PI-Desktop and its
-drawer; click its neuron again to close the drawer. While the
+Click an agent (its neuron, its tooltip or one of its subagents) to open its drawer; click its neuron again to
+close it. While the
 drawer is open, the radar slides so the agent and its subagents sit in the middle of the space the
 drawer leaves visible, however far they are from you.
 
@@ -105,7 +105,7 @@ drawer from a subagent unfolds Subagents on it. The drawer offers:
   turn. A notice says whether it was sent or queued and the drawer stays open; if the message is
   not taken, your text comes back in the box. A notice also tells you when a queued message goes
   out. The queue lives in the plugin: it is lost when the plugin reloads
-- **Stop** (at the next safe point) and **Abort** (now); Stop and Abort ask for a
+- **Open session**, **Stop** (at the next safe point) and **Abort** (now); Stop and Abort ask for a
   second click
 
 ## Permissions
@@ -118,7 +118,7 @@ drawer from a subagent unfolds Subagents on it. The drawer offers:
 | `session.observe` | knowing at once when a turn starts (only session and turn ids), instead of polling often |
 
 `desktop.control` is a high-risk permission: it lets the plugin act on your sessions. The plugin only
-acts on a session when you click an agent on the radar or a button in the drawer; everything else it does is read-only,
+acts on a session when you click a button in the drawer; everything else it does is read-only,
 apart from opening its own view as set in **Open the radar automatically**. It has no network
 access; the only file it writes is your picture (see [Your picture](#your-picture)), and it stores
 nothing besides its settings and that picture.
@@ -131,8 +131,7 @@ It **can**:
   transcript, subagents, pending Plan / Goal approvals, open question cards and tool permission
   prompts. This is shown only in the radar view, on
   your machine
-- when you click an agent: open its session
-- when you click in the drawer: send the text you typed to the agent, approve or reject the plan
+- when you click: open a session, send the text you typed to the agent, approve or reject the plan
   shown in the drawer, answer or decline the question card shown in the drawer, allow or deny the
   tool shown in the drawer, or stop or abort an agent. Stop and Abort need a second click within
   3 seconds; answers and permission decisions also need your OK in PI-Desktop's own dialog
