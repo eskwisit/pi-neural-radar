@@ -74,7 +74,7 @@ action were removed so that the manifest uses only permissions the audit knows. 
 | Show the radar | view `pull()` → `onPanelInvoke("radar.state")` | the model above | the plugin's own view, rendered with `esc()` | `ui.view` | none | view pulls every 1 s while shown, every 5 s while hidden | view timers end with the webview; the main side holds no handle to the view |
 | Open the view automatically | `maybeReveal()` | the setting `autoOpen` | `pi.ui.revealView` | `ui.view` | Setting **Open the radar automatically** (`off` disables it) | never on the first poll; 30 s cooldown for "started working" (`REOPEN_COOLDOWN_MS`) | none needed |
 | Your picture | view: click your circle → file picker → `shrinkMe()` (middle square, 128 px) → `radar.setMe` → `saveAvatar()` | the image file you pick in the system file dialog; the plugin never sees its path | `avatar.json` → view (`radar.me`), drawn in a canvas circle | none | click to set, right-click to remove | only a base64 PNG, JPEG, GIF or WebP data URL up to 2 MB is saved; anything else is refused and the current picture kept | right-click deletes the file |
-| Open a session | drawer **Open session** → `act({ action: "open" })` | sessionId | `session/open` | `desktop.control` | one click | one call | none |
+| Open a session | click on an agent → `openSession()` (`radar.action` `open`) | sessionId | `session/open` | `desktop.control` | one click | one call | none |
 | Send a message to the agent | drawer **Send to agent** or Ctrl/⌘+Enter → `act({ action: "send" })` | the text the user typed | `agent/prompt` `{ sessionId, content }`; to a running agent (or on `AGENT_BUSY`) the text waits in an in-memory queue (at most 20 per session) and is sent by `poll()` when the turn ends | `desktop.control` | one click; empty text is refused | one call | none |
 | Approve or reject a plan | drawer **Approve** / **Reject** → `act({ action: "plan" })` | the proposal ids shown in the drawer | `plans/resolve` with **`confirm: true`** | `desktop.control` | one click on a visible, specific plan. Refused when `proposalId`, `turnId` or `toolCallId` is missing | one call. Approve uses the session's own permission mode when it is `ask`, `accept-edits` or `auto`, and `ask` otherwise; Reject sends no mode | none |
 | Read question cards and permission prompts | `poll()` → `pendingInteractive()` | `agent/pendingInteractive` `{ sessionId }`: open asktool requests (request id, questions, options, subagent name) and tool permission requests (request id, tool name, args preview, reason, risk, subagent name) | In-memory model → view (`radar.state`) | `desktop.control` | none (read-only) | Only for sessions whose agent runs; at most 8 options per question; permission reason 300 chars, args preview 600. When the host answers `operation is not exposed` (before 0.23) the read is not tried again until the plugin reloads; the transcript fallback then shows asktool questions without a request id | same |
@@ -127,8 +127,8 @@ here as well.
   its own dialog naming the plugin, the operation and its arguments. Nothing is sent unless the
   user allows it there. The drawer click on the specific card or prompt comes first. A permission
   decision never goes beyond "allow for this chat", the same choices PI-Desktop's own card offers.
-- Send and Open session are single, visible clicks. They act only on the session whose
-  drawer is open.
+- Send and opening a session are single, visible clicks. Send acts only on the session whose
+  drawer is open; a click on an agent opens only that agent's session.
 
 ## Negative paths (tests)
 
