@@ -173,6 +173,7 @@ describe("poll: model", () => {
     assert.equal(m.session, "s1");
     assert.equal(m.status, "run");
     assert.equal(m.task, "fix the bug");
+    assert.equal(m.title, "fixer"); // named after the agent it delegated to
     assert.deepEqual(m.log.filter((l) => l.kind === "say").map((l) => l.text), ["First the fix."]); // chat text only, no Task launch
   });
 
