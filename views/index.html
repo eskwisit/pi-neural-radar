@@ -67,7 +67,7 @@
   .queued { margin-top: 8px; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 10px; }
   .queued div { color: var(--muted); font-size: 11.5px; padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .queued div b { color: #f5c76b; font-weight: 500; margin-right: 6px; }
-  .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .sub { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
   .sub:last-child { border-bottom: 0; }
   .sub .n { flex: 1; }
@@ -189,6 +189,7 @@ const COPY = {
     draftPlaceholder: 'e.g. Focus on the engine lib first',
     sendToAgent: 'Send to agent',
     intervene: 'Intervene',
+    openSession: 'Open session',
     stop: 'Stop',
     confirmStop: 'Confirm stop',
     abort: 'Abort',
@@ -196,7 +197,7 @@ const COPY = {
     stopNote: 'Stop finishes at the next safe point; Abort ends the turn now.',
     mainAgent: 'Main agent',
     inSession: 'In session {title}',
-    childNote: 'This main agent works in its session. To message or stop it, use the session.',
+    childNote: 'This main agent works in its session. To message or stop it, open the session.',
     subagentsHeading: 'Subagents ({n})',
     toolCalls: '{n} tool calls',
     lastTool: 'last {tool}',
@@ -294,6 +295,7 @@ const COPY = {
     draftPlaceholder: '例如：先专注于 engine 库',
     sendToAgent: '发送给智能体',
     intervene: '干预',
+    openSession: '打开会话',
     stop: '停止',
     confirmStop: '确认停止',
     abort: '中止',
@@ -301,7 +303,7 @@ const COPY = {
     stopNote: '“停止”会在下一个安全点结束；“中止”会立即结束本回合。',
     mainAgent: '主智能体',
     inSession: '会话：{title}',
-    childNote: '此主智能体在其会话中工作。要给它发消息或停止它，请在会话中操作。',
+    childNote: '此主智能体在其会话中工作。要给它发消息或停止它，请打开会话。',
     subagentsHeading: '子智能体（{n}）',
     toolCalls: '{n} 次工具调用',
     lastTool: '最近：{tool}',
@@ -1256,7 +1258,6 @@ canvas.addEventListener('click', e => {
   if (!h) { select(null); return; }
   if (h.a && !h.s && selected === h.a.id) { if (!h.tip) select(null); return; } // clicking the open agent's node again closes the drawer; its tooltip keeps it open
   select(h.a.id, h.s?.id || null);
-  openSession(h.a); // a neuron (or one of its subagents) brings its session up too
 });
 canvas.addEventListener('contextmenu', e => {
   if (!hitTest(e.clientX, e.clientY)?.you) return;
@@ -1287,13 +1288,6 @@ function toast(text) {
   const el = document.getElementById('toast');
   el.textContent = text; el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
-}
-/** Bring the agent's session up in PI-Desktop, quietly: no signal on the radar. */
-async function openSession(a) {
-  try {
-    const r = await window.pluginBridge.invoke('radar.action', { sessionId: a.session || a.id, action: 'open' });
-    if (!r?.ok) toast(r?.code && COPY.en['err_' + r.code] ? t('err_' + r.code) : r?.message || t('toastFailed'));
-  } catch (e) { toast(String(e?.message || e)); }
 }
 async function act(a, payload, color, done) {
   fire(a, color);
@@ -1371,8 +1365,11 @@ function renderPanel() {
       ${a.queued?.length ? `<div class="queued"><h4>${esc(t('queuedHeading', { n: a.queued.length }))}</h4>${a.queued.map((x, i) => `<div title="${esc(x.text)}"><b>${esc(t('queuedNo', { n: i + 1 }))}</b>${esc(x.text)}</div>`).join('')}</div>` : ''}</div>` : ''}
 
     <div class="section"><h4>${esc(t('intervene'))}</h4>
-      ${a.child ? '' : `<div class="actions"><button class="btn danger ${armedStop ? 'confirm' : ''}" data-act="stop" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedStop ? 'confirmStop' : 'stop'))}</button>
-        <button class="btn danger ${armedAbort ? 'confirm' : ''}" data-act="abort" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedAbort ? 'confirmAbort' : 'abort'))}</button></div>`}
+      <div class="actions">
+        <button class="btn" data-act="open">${esc(t('openSession'))}</button>
+        ${a.child ? '' : `<button class="btn danger ${armedStop ? 'confirm' : ''}" data-act="stop" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedStop ? 'confirmStop' : 'stop'))}</button>
+        <button class="btn danger ${armedAbort ? 'confirm' : ''}" data-act="abort" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedAbort ? 'confirmAbort' : 'abort'))}</button>`}
+      </div>
       <div class="note">${esc(t(a.child ? 'childNote' : 'stopNote'))}</div></div>
 
     </div>
@@ -1469,7 +1466,7 @@ function askForm(a, q) {
       <p>${esc(x.q)}${x.multi ? ` <span class="note">· ${esc(t('pickMany'))}</span>` : ''}</p>
       ${x.opts.length ? `<div class="opts">${x.opts.map((o, k) => `<button class="opt ${d[i].values.includes(o.label) ? 'on' : ''}" data-q="${i}" data-o="${k}" ${o.description ? `title="${esc(o.description)}"` : ''}>${esc(o.label)}</button>`).join('')}</div>` : ''}
       <input class="other" id="ans-${i}" data-q="${i}" placeholder="${esc(t('otherAnswer'))}" value="${esc(d[i].text)}" />
-      <div class="row">${i > 0 ? `<button class="btn" data-act="prev">${esc(t('prevQuestion'))}</button>` : ''}<button class="btn primary" data-act="${last ? 'answer' : 'next'}">${esc(t(last ? 'submitAnswer' : 'nextQuestion'))}</button><button class="btn danger" data-act="decline">${esc(t('declineAsk'))}</button></div>
+      <div class="row">${i > 0 ? `<button class="btn" data-act="prev">${esc(t('prevQuestion'))}</button>` : ''}<button class="btn primary" data-act="${last ? 'answer' : 'next'}">${esc(t(last ? 'submitAnswer' : 'nextQuestion'))}</button><button class="btn danger" data-act="decline">${esc(t('declineAsk'))}</button><button class="btn" data-act="open">${esc(t('openSession'))}</button></div>
       <div class="note">${esc(t('hostConfirms'))}</div>
     </div></div>`;
 }
@@ -1487,7 +1484,7 @@ function permissionCard(p) {
       <p>${esc(t('allowPrompt', { tool: p.tool }))}<span class="risk ${esc(p.risk)}">${esc(t('risk_' + p.risk))}</span></p>
       ${p.reason ? `<div class="ctx">${esc(p.reason)}</div>` : ''}
       ${p.args ? `<pre class="args">${esc(p.args)}</pre>` : ''}
-      <div class="row"><button class="btn primary" data-act="allow-once">${esc(t('allowOnce'))}</button><button class="btn" data-act="allow-session">${esc(t('allowSession'))}</button><button class="btn danger" data-act="deny">${esc(t('deny'))}</button></div>
+      <div class="row"><button class="btn primary" data-act="allow-once">${esc(t('allowOnce'))}</button><button class="btn" data-act="allow-session">${esc(t('allowSession'))}</button><button class="btn danger" data-act="deny">${esc(t('deny'))}</button><button class="btn" data-act="open">${esc(t('openSession'))}</button></div>
       <div class="note">${esc(t('hostConfirms'))}</div>
     </div></div>`;
 }
