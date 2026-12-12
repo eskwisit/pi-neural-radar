@@ -70,6 +70,10 @@ plugin's data folder (`avatar.json`), so it survives restarts. Click again to pi
 **right-click your circle** to remove the picture and its file. With no picture, the circle shows a
 glowing neuron core.
 
+## New task
+
+**New task** in the radar's top-left corner starts a new session and opens it in PI-Desktop.
+
 ## Stepping in
 
 Click an agent (its neuron, its tooltip or one of its subagents) to open its drawer; click its neuron again to
@@ -123,7 +127,7 @@ The drawer offers:
 | Permission | Why |
 |---|---|
 | `ui.view` | the radar view in the work panel, and opening it automatically |
-| `desktop.control` | reading sessions, agent status, subagents, pending plans, question cards and permission prompts; switching session, sending a message, approving a plan, answering a question card or permission prompt, stopping an agent |
+| `desktop.control` | reading sessions, agent status, subagents, pending plans, question cards and permission prompts; creating a session, switching session, sending a message, approving a plan, answering a question card or permission prompt, stopping an agent |
 | `notify` | a system notification and an in-app notice when an agent needs you |
 | `session.observe` | knowing at once when a turn starts (only session and turn ids), instead of polling often |
 
@@ -141,7 +145,7 @@ It **can**:
   transcript, subagents, pending Plan / Goal approvals, open question cards and tool permission
   prompts. This is shown only in the radar view, on
   your machine
-- when you click: open a session, send the text you typed to the agent, approve or reject the plan
+- when you click: start a new task, open a session, send the text you typed to the agent, approve or reject the plan
   shown in the drawer, answer or decline the question card shown in the drawer, allow or deny the
   tool shown in the drawer, or stop or abort an agent. Stop and Abort need a second click within
   3 seconds; answers and permission decisions also need your OK in PI-Desktop's own dialog
@@ -179,6 +183,8 @@ Details for reviewers, including every host operation it calls, are in
   drawer shows one question card and one permission prompt per session at a time, the oldest
   first; the next one follows once it is answered.
 - Per-subagent stop is not available to plugins; Stop and Abort act on the whole agent.
+- **New task** creates a chat with no project; plugins cannot open PI-Desktop's own New task,
+  Settings or Plugins pages, so the radar has no buttons for those.
 - **Needs PI-Desktop 0.24 or later.** A turn starting or ending makes the radar look at once
   (`session:turnStarted`, `session:turnEnded`). Between those it polls every 2 s while an agent
   runs, to follow subagents, question cards and permission prompts, and every 20 s while all is
