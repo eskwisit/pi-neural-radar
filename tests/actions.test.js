@@ -243,6 +243,41 @@ describe("act: messages to a busy agent wait in a queue", () => {
     assert.deepEqual(t.model.agents.find((a) => a.id === "s1").queued, []);
     assert.deepEqual(t.model.events.map((e) => [e.kind, e.message]), [["failed", "session not found"]]);
   });
+
+  it("unqueue takes a waiting message back; it never goes out", async () => {
+    const state = { running: true };
+    const { main, pi, t } = fresh({ respond: host(state) });
+    await t.poll();
+    await action(main, { action: "send", sessionId: "s1", text: "keep" });
+    await action(main, { action: "send", sessionId: "s1", text: "drop" });
+    const [, drop] = t.model.agents.find((a) => a.id === "s1").queued;
+    assert.deepEqual(await action(main, { action: "unqueue", sessionId: "s1", queueId: drop.id }), { ok: true });
+    assert.deepEqual(t.model.agents.find((a) => a.id === "s1").queued.map((x) => x.text), ["keep"]);
+    assert.equal((await action(main, { action: "unqueue", sessionId: "s1", queueId: drop.id })).code, "not_queued");
+    pi.invocations.length = 0;
+    state.running = false;
+    await t.poll();
+    await t.poll();
+    assert.deepEqual(prompts(pi), ["keep"]);
+  });
+
+  it("a message already on its way cannot be unqueued", async () => {
+    let release;
+    const state = { running: true };
+    const base = host(state);
+    const { main, pi, t } = fresh({ respond: base });
+    await t.poll();
+    await action(main, { action: "send", sessionId: "s1", text: "go" });
+    const { id } = t.model.agents.find((a) => a.id === "s1").queued[0];
+    pi.respond = ({ operation }) => (operation === "agent/prompt" ? new Promise((r) => { release = () => r({ accepted: true }); }) : base({ operation }));
+    state.running = false;
+    const polling = t.poll();
+    while (!release) await new Promise((r) => setTimeout(r, 1));
+    assert.equal((await action(main, { action: "unqueue", sessionId: "s1", queueId: id })).code, "not_queued");
+    release();
+    await polling;
+    assert.deepEqual(t.model.events.map((e) => e.kind), ["delivered"]);
+  });
 });
 
 describe("the tray's New task (radar.newTask)", () => {
