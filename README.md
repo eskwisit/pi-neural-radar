@@ -120,7 +120,8 @@ The drawer offers:
   so the message waits in a queue shown above the box and goes out when the turn ends, one per
   turn. A notice says whether it was sent or queued and the drawer stays open; if the message is
   not taken, your text comes back in the box. A notice also tells you when a queued message goes
-  out. The queue lives in the plugin: it is lost when the plugin reloads
+  out. Click **✕** on a queued message to remove it before it goes out. The queue lives in the
+  plugin: it is lost when the plugin reloads
 
 ## Permissions
 
