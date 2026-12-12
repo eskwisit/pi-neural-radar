@@ -80,6 +80,12 @@ const tokensOf = (u) => !u || typeof u !== "object" ? 0 :
   num(u.totalTokens ?? u.total_tokens) ||
   num(u.inputTokens ?? u.input_tokens) + num(u.outputTokens ?? u.output_tokens) +
   num(u.cacheReadTokens ?? u.cache_read_tokens) + num(u.cacheWriteTokens ?? u.cache_write_tokens);
+/**
+ * Tokens a subagent's model call really spent: its tokens minus cache hits (cache reads), so a
+ * long cached context does not inflate the count.
+ */
+const spentTokensOf = (u) => !u || typeof u !== "object" ? 0 :
+  Math.max(0, tokensOf(u) - num(u.cacheReadTokens ?? u.cache_read_tokens));
 /** A transcript message's provider usage (one model operation), if it carries one. */
 const usageOf = (m) => m?.usage ?? m?.meta?.usage;
 /** The Task call a subagent's message belongs to ("" for the agent's own messages). */
@@ -274,7 +280,7 @@ function delegationsFrom(messages) {
   const usedBy = new Map(); // Task call id → tokens its subagent's messages report
   for (const m of messages) {
     const call = parentCallOf(m);
-    if (call) usedBy.set(call, (usedBy.get(call) ?? 0) + tokensOf(usageOf(m)));
+    if (call) usedBy.set(call, (usedBy.get(call) ?? 0) + spentTokensOf(usageOf(m)));
   }
   const note = (d, fallback = {}) => {
     if (typeof d === "string") d = { delegationId: d };
