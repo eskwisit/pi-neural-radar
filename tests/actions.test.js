@@ -244,3 +244,30 @@ describe("act: messages to a busy agent wait in a queue", () => {
     assert.deepEqual(t.model.events.map((e) => [e.kind, e.message]), [["failed", "session not found"]]);
   });
 });
+
+describe("the tray's New task (radar.newTask)", () => {
+  const newTask = (main) => main.onPanelInvoke("radar.newTask", {});
+
+  it("creates a session with no project, then opens it", async () => {
+    const { main, pi } = fresh({ respond: ({ operation }) => (operation === "session/create" ? { session: { id: "n1" } } : {}) });
+    assert.deepEqual(await newTask(main), { ok: true, sessionId: "n1" });
+    assert.deepEqual(pi.invocations.slice(0, 2), [
+      { operation: "session/create", args: [{}] },
+      { operation: "session/open", args: ["n1"] },
+    ]);
+  });
+
+  it("fails without opening anything when the host returns no session", async () => {
+    const { main, pi } = fresh();
+    const r = await newTask(main);
+    assert.equal(r.ok, false);
+    assert.deepEqual(pi.invocations, [{ operation: "session/create", args: [{}] }]);
+  });
+
+  it("passes on a denied permission with its code", async () => {
+    const { main } = fresh({ respond: () => Promise.reject(permissionError("desktop.control")) });
+    const r = await newTask(main);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "PERMISSION_DENIED");
+  });
+});
