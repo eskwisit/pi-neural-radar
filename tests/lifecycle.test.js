@@ -92,7 +92,7 @@ describe("poll: model", () => {
     assert.equal(agent.reply, evil);
   });
 
-  it("counts a subagent's tokens from its transcript messages only", async () => {
+  it("counts a subagent's tokens from its transcript messages only, without cache hits", async () => {
     const now = Date.now();
     const messages = () => [
       user("go", { createdAt: now - 30e3 }),
@@ -103,7 +103,7 @@ describe("poll: model", () => {
     const { t } = fresh({ respond: host({ sessions: [{ id: "s1", updatedAt: now }], running: () => true, messages }) });
     await t.poll();
     const [agent] = t.model.agents;
-    assert.deepEqual(agent.subs.map((s) => [s.id, s.tokens]), [["d1", 120]]);
+    assert.deepEqual(agent.subs.map((s) => [s.id, s.tokens]), [["d1", 20]]);
   });
 
   const launch = (now, id, agent, description) => ({ role: "tool", toolName: "Task", toolCallId: `c-${id}`, toolArgs: { agent, description }, toolResult: { details: { delegationId: id, agent, status: "running" } }, toolCompletedAt: now - 19e3, createdAt: now - 19e3 });

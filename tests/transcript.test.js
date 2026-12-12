@@ -240,6 +240,16 @@ describe("delegationsFrom", () => {
     ]);
     assert.deepEqual(subs.map((s) => [s.id, s.tokens]), [["c7", 9]]);
   });
+
+  it("leaves cache hits out of a subagent's tokens", () => {
+    const subs = t.delegationsFrom([
+      user("go"),
+      tool("Task", { toolCallId: "c8", toolArgs: { agent: "explorer", description: "x" } }),
+      assistant("a", { parentToolCallId: "c8", usage: { totalTokens: 1000, cacheReadTokens: 900 } }),
+      assistant("b", { parentToolCallId: "c8", usage: { inputTokens: 3, outputTokens: 4, cacheReadTokens: 50, cache_write_tokens: 2 } }),
+    ]);
+    assert.deepEqual(subs.map((s) => [s.id, s.tokens]), [["c8", 109]]);
+  });
 });
 
 describe("mergeSubs", () => {
