@@ -77,19 +77,31 @@ close it. While the
 drawer is open, the radar slides so the agent and its subagents sit in the middle of the space the
 drawer leaves visible, however far they are from you.
 
-The top of the drawer stays put: the session name (on one line, cut short with "…" when it is long),
-your latest prompt, its state, its model and effort (thinking level), and the actions below. Each
-subagent in **Subagents** shows its model and effort when its launch reports them, and the tokens its transcript reports so far, marked `≥`: a lower bound, since
-the host does not record every model call of a subagent in the transcript.
-**Activity** lists the text of the chat session: your messages, the agent's replies and the questions it asked you; tool calls and commands are left out. **Subagents** and **Activity** fold
-open beneath it; an open one scrolls inside itself, so the drawer never scrolls. Opening the
-drawer from a subagent unfolds Subagents on it. The drawer offers:
+The drawer reads like the session's chat. From top to bottom:
+
+- **Header**: the session name (on one line, cut short with "…" when it is long) and ✕ to close.
+- **State line**: the agent's state on the left (its dot pulses like a radar ping while it works)
+  and its model and effort (thinking level) on the right.
+- **Chat**: your messages, the agent's replies and the questions it asked you, as bubbles; tool
+  calls and commands are left out. Three dots show while the agent works. The chat stays at the
+  newest message unless you scroll up.
+- **Message box**, or in its place the card that waits for you (a question, a permission prompt, a
+  plan).
+- **Subagents**, folded: each row shows the role and task, then its state, the number of tools it
+  called and, while it runs, its current tool, and on the right the tokens its transcript reports
+  so far without cache hits (a lower bound: the host does not record every model call of a
+  subagent in the transcript). An open list scrolls inside itself, so the drawer never scrolls.
+  Opening the drawer from a subagent unfolds Subagents on it.
+- **Footer**: **Open session** on the left, **Stop** (at the next safe point) and **Abort** (now)
+  on the right; Stop and Abort ask for a second click.
+
+The drawer offers:
 
 - **Answer** a question card the agent opened mid-turn: the agent shows **Question for you** in
-  amber, and the drawer asks one question at a time (`1 of 3`, with a numbered step per question).
-  Picking the answer to a single-choice question moves on to the next one; **Next**, **Back** or a
-  step number move between them, and **Answer** on the last one sends them all. You can type your
-  own answer instead, or **Decline** the card
+  amber, and the card asks one question at a time, with `‹ 1 2 3 ›` steps in its header. Options
+  are radio rows (checkboxes when you may pick several); picking the answer to a single-choice
+  question moves on to the next one. **Next** moves on, and **Send answers** on the last one sends
+  them all. A question without options takes a typed answer. **Decline** turns the card down
 - **Allow once / Allow for this chat / Deny** a tool waiting for your permission; the drawer shows
   the tool, its risk, the reason and the arguments, and which subagent asks
 - Answering a question card and answering a permission prompt go through PI-Desktop's own
@@ -97,16 +109,14 @@ drawer from a subagent unfolds Subagents on it. The drawer offers:
   it asks only once per PI-Desktop run; each permission prompt answer is confirmed on its own
 - **Reply**: when an agent ended its turn asking you something, the drawer shows what it asked and
   your reply goes straight to it
-- **Approve / Reject** a Plan or Goal that is waiting for you. Approving runs it in the session's
-  current permission mode
-- **Send to agent** (⌘↵): an idle or finished agent gets the message at once and the session
-  continues (the box is titled **Continue the session** on a finished one). A running agent cannot
-  take a new turn, so the message waits in a queue shown under the box and goes out when the turn ends, one per
+- **Approve / Reject** a Plan or Goal that is waiting for you, or **Review in session**. Approving
+  runs it in the session's current permission mode
+- **Send** (⌘↵): an idle or finished agent gets the message at once and the session continues (the
+  box reads **Continue the session** on a finished one). A running agent cannot take a new turn,
+  so the message waits in a queue shown above the box and goes out when the turn ends, one per
   turn. A notice says whether it was sent or queued and the drawer stays open; if the message is
   not taken, your text comes back in the box. A notice also tells you when a queued message goes
   out. The queue lives in the plugin: it is lost when the plugin reloads
-- **Open session**, **Stop** (at the next safe point) and **Abort** (now); Stop and Abort ask for a
-  second click
 
 ## Permissions
 

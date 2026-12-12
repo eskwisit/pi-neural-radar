@@ -1,13 +1,15 @@
 # Changelog
 
-## 0.48.1
+## 0.49.0
+
+### Features
+
+- **view:** restyle the drawer as a session chat with step question cards (`94150ab`)
 
 ### Fixes
 
-- **view:** open only the drawer on neuron click and restore open session (`e496480`)
+- **main:** leave cache hits out of subagent token counts (`20e7499`)
 
-### Documentation
+### Tests
 
-- **readme:** describe the open session button and neuron click drawer (`61564a1`)
-- update the security review for the open session button (`87c438f`)
-- **manifest:** say a session opens only from the drawer (`786d058`)
+- **tests:** check subagent tokens without cache hits (`2ab4d00`)
