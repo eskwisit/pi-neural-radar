@@ -1,16 +1,15 @@
 # Changelog
 
-## 0.50.0
+## 0.51.0
 
 ### Features
 
-- add a new task button to the radar (`3ce7047`)
+- remove a queued message before it goes out (`e16f690`)
 
 ### Documentation
 
-- **readme:** describe the new task button (`e948d8f`)
-- update the security review for the new task button (`ffd61fc`)
+- **readme:** explain removing a queued message (`c5f79cd`)
 
 ### Tests
 
-- **tests:** check that new task creates and opens a session (`e093e2a`)
+- **tests:** cover removing queued messages (`2c7e96a`)
