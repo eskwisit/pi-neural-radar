@@ -80,8 +80,8 @@ drawer leaves visible, however far they are from you.
 The drawer reads like the session's chat. From top to bottom:
 
 - **Header**: the session name (on one line, cut short with "…" when it is long) and ✕ to close.
-- **State line**: the agent's state on the left (its dot pulses like a radar ping while it works)
-  and its model and effort (thinking level) on the right.
+- **State line**: the agent's state on the left, in its colour, and its model and effort (thinking
+  level) on the right.
 - **Chat**: your messages, the agent's replies and the questions it asked you, as bubbles; tool
   calls and commands are left out. Three dots show while the agent works. The chat stays at the
   newest message unless you scroll up.

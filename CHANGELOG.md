@@ -1,15 +1,7 @@
 # Changelog
 
-## 0.49.0
-
-### Features
-
-- **view:** restyle the drawer as a session chat with step question cards (`94150ab`)
+## 0.49.1
 
 ### Fixes
 
-- **main:** leave cache hits out of subagent token counts (`20e7499`)
-
-### Tests
-
-- **tests:** check subagent tokens without cache hits (`2ab4d00`)
+- **view:** drop the status dot from the drawer's state line (`2e0cd36`)
