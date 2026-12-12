@@ -10,7 +10,8 @@
  * Data comes from the host's desktop control operations (`desktop.control`):
  *   session/list, agent/getStatus, session/get, plans/pending,
  *   agent/pendingInteractive                                     — read
- *   session/open, agent/prompt, agent/stop, agent/abort          — act on the user's click
+ *   session/create, session/open, agent/prompt, agent/stop,
+ *   agent/abort                                                  — act on the user's click
  *   plans/resolve, agent/askTool/resolve, tool/resolvePermission — "dangerous": sent with
  *                                     confirm; the host asks the user to allow each call
  * The host announces turn starts (`session:turnStarted`, `session:userMessagePersisted`, both need
@@ -977,6 +978,18 @@ function settle(id, patch) {
   if (mem) memory.set(id, { ...mem, attention: "", needId: "", seenReply: "", planKey: "", agent: undefined });
 }
 
+// ---------- the tray's New task ----------
+// The host has no "new task" command for plugins: create a session (no project, like a new chat)
+// and open it, so the app shows it at once; a session a plugin creates is not selected by itself.
+async function newTask() {
+  const created = await op("session/create", [{}]);
+  const id = str(created?.session?.id);
+  if (!id) return { ok: false, message: "the host did not return a session" };
+  await op("session/open", [id]);
+  pollSoon();
+  return { ok: true, sessionId: id };
+}
+
 async function onPanelInvoke(channel, payload) {
   try {
     // the state only carries the picture's key; the view asks for the picture when the key changes.
@@ -993,6 +1006,7 @@ async function onPanelInvoke(channel, payload) {
       pollSoon();
       return result;
     }
+    if (channel === "radar.newTask") return await newTask();
     return { ok: false, message: `unknown channel: ${channel}` };
   } catch (error) {
     return { ok: false, message: String(error?.message ?? error), code: error?.code };

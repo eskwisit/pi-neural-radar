@@ -135,6 +135,14 @@
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(10px); background: var(--panel); border: 1px solid var(--line);
     border-radius: 8px; padding: 7px 12px; font-size: 12px; opacity: 0; transition: opacity .2s, transform .2s; z-index: 8; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
+  /* the tray: quiet actions in the top-left corner, above the radar and under the drawer */
+  .tray { position: fixed; left: 14px; top: 14px; display: flex; flex-direction: column; gap: 2px; z-index: 5; }
+  .tray button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; border-radius: 7px; padding: 5px 8px;
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer; transition: color .15s, background .15s; }
+  .tray button:hover { color: var(--text); background: rgba(255,255,255,.06); }
+  .tray button:disabled { opacity: .5; cursor: default; }
+  .tray button:focus-visible { outline: 2px solid #7c5cff; outline-offset: 1px; }
+  .tray svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; }
   .btn.confirm { border-color: rgba(255,107,154,.6); color: #ffb3c8; }
   @media (max-width: 760px) {
     .panel { left: 0; width: auto; top: 30%; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
@@ -147,6 +155,7 @@
 <div class="empty-state" id="emptyState"></div>
 
 <div class="toast" id="toast"></div>
+<nav class="tray"><button type="button" id="newTask"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span></span></button></nav>
 <aside class="panel" id="panel"></aside>
 
 <script>
@@ -213,6 +222,7 @@ const COPY = {
     send: 'Send',
     intervene: 'Intervene',
     openSession: 'Open session',
+    newTask: 'New task',
     stop: 'Stop',
     confirmStop: 'Confirm stop',
     abort: 'Abort',
@@ -314,6 +324,7 @@ const COPY = {
     send: '发送',
     intervene: '干预',
     openSession: '打开会话',
+    newTask: '新任务',
     stop: '停止',
     confirmStop: '确认停止',
     abort: '中止',
@@ -1310,6 +1321,17 @@ async function act(a, payload, color, done) {
     return r;
   } catch (e) { toast(String(e?.message || e)); }
 }
+// the tray's New task: the plugin creates a session and opens it in the app
+document.getElementById('newTask').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  if (b.disabled) return;
+  b.disabled = true;
+  try {
+    const r = await window.pluginBridge.invoke('radar.newTask', {});
+    if (!r?.ok) toast(r?.code && COPY.en['err_' + r.code] ? t('err_' + r.code) : r?.message || t('toastFailed'));
+  } catch (err) { toast(String(err?.message || err)); }
+  finally { b.disabled = false; }
+});
 
 // ---------- DOM ----------
 const panel = document.getElementById('panel');
@@ -1543,6 +1565,7 @@ function applyAppearance(appearance) {
   locale = next;
   document.documentElement.lang = locale;
   document.title = t('title');
+  document.querySelector('#newTask span').textContent = t('newTask');
   if (changed) { renderEmpty(); if (selected) renderPanel(); }
 }
 applyAppearance(null);
