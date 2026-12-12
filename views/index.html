@@ -13,6 +13,7 @@
     --muted: #8a8a96;
     --need: #ff6b9a;
     --approve: #ffc966;
+    --run: #5eead4;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -28,61 +29,112 @@
   .btn.danger { color: #ff9ab5; }
   .btn.ghost { background: transparent; border-color: transparent; }
 
-  /* the drawer: everything above Subagents stays put; Subagents and Activity fold, and an open
-     one scrolls inside itself, so the drawer never scrolls. Only when the fixed part cannot fit
-     the panel does it scroll on its own, so nothing is ever out of reach. */
+  /* the drawer, laid out like the session chat: header, status line, chat, composer (or the card
+     that waits on you), Subagents, then Intervene. Only the chat grows; it scrolls inside itself. */
   .panel { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; background: rgba(10, 10, 14, 0.96);
     border-left: 1px solid var(--line); backdrop-filter: blur(16px); display: flex; flex-direction: column;
     overflow: hidden; transform: translateX(100%); transition: transform .32s cubic-bezier(.2,.8,.2,1), box-shadow .32s; z-index: 6; }
   .panel.open { transform: none; box-shadow: -24px 0 60px rgba(0,0,0,.55); }
-  .panel .top { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 20px 18px; border-bottom: 1px solid var(--line); }
-  .panel .head { padding-right: 24px; }
-  .panel .head .task { color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .panel .body { flex: 1 0 auto; display: flex; flex-direction: column; overflow: hidden; padding: 0 20px 18px; }
-  .panel .body.hasopen { flex-basis: 220px; }
-  .panel .body > .section { flex: none; display: flex; flex-direction: column; min-height: 0; }
-  .panel .body > .section > h4 { flex: none; }
-  .panel .body > .section.subs.open { flex: 0 1 auto; min-height: 72px; }
-  .panel .body > .section.activity.open { flex: 1 1 0; min-height: 120px; }
-  .panel .body .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .panel .body .log { max-height: none; }
-  .panel h2 { margin: 0; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .panel h2 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .panel h2 > :not(.name) { flex: none; }
-  .panel .close { position: absolute; top: 12px; right: 12px; z-index: 1; }
-  .status { display: inline-block; font-size: 11px; margin-top: 6px; letter-spacing: .04em; }
-  .meta { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; }
-  .section { margin-top: 18px; }
-  .section h4 { margin: 0 0 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 500; }
-  .ask { border: 1px solid var(--line); background: rgba(255,255,255,.03); border-radius: 10px; padding: 12px; }
-  .ask p { margin: 0 0 10px; }
-  textarea { width: 100%; resize: vertical; min-height: 54px; font: inherit; color: var(--text);
-    background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; outline: none; }
-  textarea:focus { border-color: rgba(255,255,255,.25); }
-  .sendrow { display: flex; justify-content: flex-end; margin-top: 6px; gap: 6px; align-items: center; }
-  .sendrow span { flex: 1; color: var(--muted); font-size: 11px; }
-  .sendrow span.ok { color: #7ee2a8; }
-  .sendrow span.wait { color: #f5c76b; }
-  .btn kbd { font: inherit; opacity: .7; margin-left: 6px; }
-  .queued { margin-top: 8px; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 10px; }
-  .queued div { color: var(--muted); font-size: 11.5px; padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel > * { flex: none; }
+  .hd { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+  .hd h2 { margin: 0; font-size: 14.5px; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn.icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+  .sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px;
+    border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+  .sh > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; white-space: nowrap; }
+  .st .dot { position: relative; width: 7px; height: 7px; }
+  /* radar ping while the agent works: two rings grow from the dot and fade */
+  .st.live .dot::before, .st.live .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    border: 1.5px solid currentColor; animation: radar 2s cubic-bezier(.2,.6,.3,1) infinite; }
+  .st.live .dot::after { animation-delay: 1s; }
+  @keyframes radar { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(3.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .st.live .dot::before, .st.live .dot::after { animation: none; } }
+  .sub-of { padding: 6px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
+
+  .panel > .chat { flex: 1 1 0; min-height: 80px; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 88%; padding: 7px 11px; border-radius: 12px; font-size: 12.5px; overflow-wrap: anywhere; }
+  .msg.you { align-self: flex-end; background: #2a2340; color: #ece6ff; border-bottom-right-radius: 4px; }
+  .msg.say, .msg.ask { align-self: flex-start; background: rgba(255,255,255,.05); border-bottom-left-radius: 4px; }
+  .msg.ask { border: 1px solid rgba(255,107,154,.3); }
+  .msg time { display: block; font-size: 10px; color: #55555f; margin-top: 2px; }
+  .msg.you time { text-align: right; color: #77708f; }
+  .typing { align-self: flex-start; display: flex; gap: 4px; padding: 4px 2px; }
+  .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--run); animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  .chat .empty { margin: auto; }
+
+  .panel > .comp { max-height: 60%; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .box { border: 1px solid var(--line); background: rgba(0,0,0,.35); border-radius: 12px; padding: 8px 8px 8px 11px; }
+  .box:focus-within { border-color: rgba(255,255,255,.22); }
+  .box textarea { display: block; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit;
+    resize: none; outline: none; min-height: 40px; max-height: 160px; padding: 0; }
+  .box textarea::placeholder, input.other::placeholder { color: #4a4a54; }
+  .box .bar { display: flex; justify-content: flex-end; margin-top: 4px; }
+  .queued { margin: 0 0 8px; }
+  .queued div { color: var(--muted); font-size: 11.5px; padding: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .queued div b { color: #f5c76b; font-weight: 500; margin-right: 6px; }
-  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .sub { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-  .sub:last-child { border-bottom: 0; }
-  .sub .n { flex: 1; }
-  .sub .n small { display: block; color: var(--muted); }
-  .sub.hl { background: rgba(255,255,255,.04); border-radius: 6px; padding-left: 6px; }
-  .log { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; color: #a3a3ad;
-    max-height: 220px; overflow-y: auto; overflow-x: hidden; overflow-wrap: anywhere; overscroll-behavior: contain; padding-right: 4px; }
-  .log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
-  .log .you { color: #d8c8ff; }
-  .log time { color: #55555f; margin-right: 6px; }
-  .fold { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; }
-  .fold:hover { color: var(--text, #e6e6ea); }
+  .card { border: 1px solid rgba(255,201,102,.35); background: rgba(255,201,102,.05); border-radius: 12px; padding: 12px; }
+  .card.q { border-color: rgba(255,107,154,.4); background: rgba(255,107,154,.05); }
+  .card.plain { border-color: var(--line); background: rgba(255,255,255,.03); }
+  .card + .card, .card + .box { margin-top: 8px; }
+  .card h5 { margin: 0 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
+    font-weight: 500; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card h5 > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card p { margin: 0 0 9px; }
+  .cardft { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  .cardft .grow { flex: 1; }
+  .lnk { font: inherit; font-size: 12px; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 4px 2px; }
+  .lnk:hover { color: var(--text); }
+  .lnk.danger { color: #ff9ab5; }
+  .nav { display: flex; align-items: center; gap: 4px; flex: none; }
+  .nav .btn.icon { width: 20px; height: 20px; font-size: 12px; }
+  .step { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent;
+    color: var(--muted); font: inherit; font-size: 9.5px; cursor: pointer; }
+  .step.done { border-color: rgba(255,201,102,.6); color: var(--approve); }
+  .step.cur { background: var(--approve); border-color: transparent; color: #0b0b0e; font-weight: 600; }
+  .list { display: flex; flex-direction: column; gap: 4px; }
+  .li { display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left; padding: 7px 10px; font: inherit; font-size: 12.5px;
+    color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .li:hover { background: rgba(255,255,255,.04); }
+  .li > i { width: 12px; height: 12px; margin-top: 2px; border-radius: 50%; border: 1.5px solid #55555f; flex: none; }
+  .li.multi > i { border-radius: 3px; }
+  .li.on { border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.05); }
+  .li.on > i { border: 4px solid #f2f2f5; }
+  .li.multi.on > i { border: 0; background: #f2f2f5; }
+  .li span small { display: block; color: var(--muted); font-size: 11px; }
+  input.other { width: 100%; font: inherit; font-size: 12px; color: var(--text); background: rgba(0,0,0,.35); border: 1px solid var(--line);
+    border-radius: 7px; padding: 6px 9px; outline: none; }
+  input.other:focus { border-color: rgba(255,255,255,.25); }
+  .ctx { color: var(--muted); font-size: 12px; margin: 0 0 8px; padding-left: 8px; border-left: 2px solid var(--line); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 2px; }
+  .chips span { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .note { color: var(--muted); font-size: 11.5px; margin-top: 6px; }
+  .risk { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; margin-left: 6px; vertical-align: 1px; }
+  .risk.low { color: #7ee2a8; } .risk.medium { color: #f5c76b; } .risk.high { color: #ff9ab5; }
+  pre.args { margin: 0 0 8px; max-height: 140px; overflow: auto; font: 11px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: #a3a3ad;
+    background: rgba(0,0,0,.35); border-radius: 7px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .subs { border-top: 1px solid var(--line); }
+  .fold { display: flex; align-items: center; gap: 7px; padding: 9px 16px; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: .1em; color: var(--muted); cursor: pointer; user-select: none; }
+  .fold:hover { color: var(--text); }
   .fold .caret { display: inline-block; transition: transform .15s; }
   .fold.open .caret { transform: rotate(90deg); }
-  .ctx { color: var(--muted); font-size: 12px; margin: 0 0 8px; padding-left: 8px; border-left: 2px solid var(--line); }
+  .fold .sum { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 11px; }
+  .sublist { max-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 8px; }
+  .sub { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .sub:last-child { border-bottom: 0; }
+  .sub.hl { background: rgba(255,255,255,.04); border-radius: 6px; margin: 0 -6px; padding: 7px 6px; }
+  .sub .n { flex: 1; min-width: 0; }
+  .sub .n div, .sub .n small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub .n div span { color: var(--muted); }
+  .sub .n small { display: block; color: var(--muted); font-size: 11.5px; }
+  .sub .tok { font-size: 12px; color: #c9c9d4; white-space: nowrap; }
+  .ft { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .ft .grow { flex: 1; }
   .empty { color: var(--muted); font-size: 12px; }
 
   .empty-state { position: fixed; left: 50%; top: 50%; transform: translate(-50%, 70px); color: var(--muted); font-size: 12px;
@@ -90,29 +142,7 @@
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(10px); background: var(--panel); border: 1px solid var(--line);
     border-radius: 8px; padding: 7px 12px; font-size: 12px; opacity: 0; transition: opacity .2s, transform .2s; z-index: 8; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
-  .chips span { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-  .note { color: var(--muted); font-size: 11.5px; margin-top: 6px; }
   .btn.confirm { border-color: rgba(255,107,154,.6); color: #ffb3c8; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-  .steps { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
-  .steps .of { color: var(--muted); font-size: 11px; margin-right: 4px; }
-  .step { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent;
-    color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; }
-  .step.done { border-color: rgba(255,201,102,.6); color: var(--approve); }
-  .step.cur { background: var(--approve); border-color: transparent; color: #0b0b0e; font-weight: 600; }
-  .opts { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; }
-  .opt { font: inherit; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--text);
-    background: transparent; cursor: pointer; }
-  .opt:hover { background: rgba(255,255,255,.07); }
-  .opt.on { background: #f2f2f5; color: #0b0b0e; border-color: transparent; }
-  input.other { width: 100%; font: inherit; font-size: 12px; color: var(--text); background: rgba(0,0,0,.35); border: 1px solid var(--line);
-    border-radius: 7px; padding: 5px 9px; outline: none; }
-  input.other:focus { border-color: rgba(255,255,255,.25); }
-  .risk { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; margin-left: 6px; vertical-align: 1px; }
-  .risk.low { color: #7ee2a8; } .risk.medium { color: #f5c76b; } .risk.high { color: #ff9ab5; }
-  pre.args { margin: 0 0 8px; max-height: 140px; overflow: auto; font: 11px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: #a3a3ad;
-    background: rgba(0,0,0,.35); border-radius: 7px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media (max-width: 760px) {
     .panel { left: 0; width: auto; top: 30%; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
   }
@@ -158,7 +188,8 @@ const COPY = {
     nextQuestion: 'Next',
     prevQuestion: 'Back',
     otherAnswer: 'Other answer…',
-    submitAnswer: 'Answer',
+    submitAnswer: 'Send answer',
+    submitAnswers: 'Send answers',
     declineAsk: 'Decline',
     pickMany: 'Pick any',
     hostConfirms: 'PI-Desktop asks you to allow it before it reaches the agent.',
@@ -186,8 +217,7 @@ const COPY = {
     replyToAgent: 'Reply to the agent',
     messageAgent: 'Message the agent',
     continueSession: 'Continue the session',
-    draftPlaceholder: 'e.g. Focus on the engine lib first',
-    sendToAgent: 'Send to agent',
+    send: 'Send',
     intervene: 'Intervene',
     openSession: 'Open session',
     stop: 'Stop',
@@ -199,15 +229,13 @@ const COPY = {
     inSession: 'In session {title}',
     childNote: 'This main agent works in its session. To message or stop it, open the session.',
     subagentsHeading: 'Subagents ({n})',
-    toolCalls: '{n} tool calls',
-    lastTool: 'last {tool}',
+    toolCalls: '{n} tools called',
+    subsWorking: '{n} working',
     noSubagents: 'No subagents in this turn',
-    activityHeading: 'Activity ({n})',
     tokensOne: '{n} token',
     tokensMany: '{n} tokens',
-    tokensAtLeast: '≥ {tokens}',
     toolCtxShort: '{n} tokens',
-    tokensAtLeastHint: 'Tokens this subagent’s messages report in the transcript so far: a lower bound, since not every model call is recorded',
+    tokensAtLeastHint: 'Tokens this subagent’s messages report in the transcript so far, without cache hits: a lower bound, since not every model call is recorded',
     nothingYet: 'Nothing yet',
     close: 'Close',
     log_you: 'You: {text}',
@@ -223,9 +251,6 @@ const COPY = {
     toastPictureBad: 'Could not read that image',
     toastSent: 'Sent to the agent',
     toastQueued: 'Queued: sends when the agent’s turn ends',
-    sentAt: 'Sent at {time}',
-    queuedAt: 'Queued at {time}: sends when the turn ends',
-    queuedHeading: 'Queued ({n})',
     queuedNo: '#{n}',
     toastDelivered: 'Queued message sent to {title}',
     toastUndelivered: 'Queued message not sent to {title}: {error}',
@@ -264,7 +289,8 @@ const COPY = {
     nextQuestion: '下一题',
     prevQuestion: '上一题',
     otherAnswer: '其他回答…',
-    submitAnswer: '回答',
+    submitAnswer: '发送回答',
+    submitAnswers: '发送全部回答',
     declineAsk: '拒绝回答',
     pickMany: '可多选',
     hostConfirms: 'PI-Desktop 会先请你允许，然后才发给智能体。',
@@ -292,8 +318,7 @@ const COPY = {
     replyToAgent: '回复智能体',
     messageAgent: '给智能体发消息',
     continueSession: '继续会话',
-    draftPlaceholder: '例如：先专注于 engine 库',
-    sendToAgent: '发送给智能体',
+    send: '发送',
     intervene: '干预',
     openSession: '打开会话',
     stop: '停止',
@@ -305,15 +330,13 @@ const COPY = {
     inSession: '会话：{title}',
     childNote: '此主智能体在其会话中工作。要给它发消息或停止它，请打开会话。',
     subagentsHeading: '子智能体（{n}）',
-    toolCalls: '{n} 次工具调用',
-    lastTool: '最近：{tool}',
+    toolCalls: '调用了 {n} 个工具',
+    subsWorking: '{n} 个工作中',
     noSubagents: '本回合没有子智能体',
-    activityHeading: '活动（{n}）',
     tokensOne: '{n} 个 token',
     tokensMany: '{n} 个 token',
-    tokensAtLeast: '≥ {tokens}',
     toolCtxShort: '{n} tokens',
-    tokensAtLeastHint: '此子智能体的消息在对话记录中目前报告的 token：这是下限，并非每次模型调用都有记录',
+    tokensAtLeastHint: '此子智能体的消息在对话记录中目前报告的 token（不含缓存命中）：这是下限，并非每次模型调用都有记录',
     nothingYet: '暂无记录',
     close: '关闭',
     log_you: '你：{text}',
@@ -329,9 +352,6 @@ const COPY = {
     toastPictureBad: '无法读取该图片',
     toastSent: '已发送给智能体',
     toastQueued: '已排队：本回合结束后发送',
-    sentAt: '{time} 已发送',
-    queuedAt: '{time} 已排队：本回合结束后发送',
-    queuedHeading: '排队中（{n}）',
     queuedNo: '#{n}',
     toastDelivered: '排队的消息已发送给 {title}',
     toastUndelivered: '排队的消息未能发送给 {title}：{error}',
@@ -541,8 +561,7 @@ function mkAgent(id, parentId) {
 
 let selected = null, selectedSub = null, hover = null;
 let draft = '', connected = null, panelSig = '', lastError = null;
-let logOpen = false; // the Activity section starts folded for each agent you open
-let subsOpen = false; // so does Subagents, unless you open the drawer from one of its subagents
+let subsOpen = false; // Subagents starts folded for each agent you open, unless you open the drawer from one of its subagents
 let revealSub = false; // scroll the picked subagent into view on the next render
 function attentionFor(s) { return { need: 0.93, answer: 0.93, approve: 0.75, run: 0.2, paused: 0.35, stopped: 0.03, done: 0.04 }[s] ?? 0.2; }
 
@@ -1271,7 +1290,7 @@ new ResizeObserver(() => { if (innerWidth !== W || innerHeight !== H) resize(); 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) resize(); });
 
 function select(id, subId = null) {
-  if (selected !== id) { draft = ''; logOpen = false; subsOpen = false; }
+  if (selected !== id) { draft = ''; subsOpen = false; }
   if (subId) { subsOpen = true; revealSub = true; }
   selected = id; selectedSub = subId; panelSig = '';
   computeView();
@@ -1312,82 +1331,43 @@ function renderEmpty() {
 }
 
 const armed = new Map(); // two-step confirmation for Stop / Abort
+let chatOf = null; // the agent whose chat is on screen: a new one starts at its newest message
 function renderPanel() {
   const a = agents.find(x => x.id === selected);
-  if (!a) { panel.classList.remove('open'); selected = null; computeView(); return; }
-  const focusedEl = document.activeElement;
-  const focused = focusedEl?.id === 'draft';
-  const focusedAns = focusedEl?.classList?.contains('other') ? focusedEl.id : '';
+  if (!a) { panel.classList.remove('open'); selected = null; chatOf = null; computeView(); return; }
+  const focused = document.activeElement?.id === 'draft';
   const keep = sel => panel.querySelector(sel)?.scrollTop ?? 0;
-  const logScroll = keep('.log'), subsScroll = keep('.subs .scroll'), topScroll = keep('.top');
-  const hasOpen = subsOpen || logOpen;
+  const subsScroll = keep('.sublist'), compScroll = keep('.comp');
+  const chatEl = panel.querySelector('.chat');
+  // stay at the newest message unless you scrolled up to read
+  const stick = chatOf !== a.id || !chatEl || chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 24;
+  const chatScroll = chatEl?.scrollTop ?? 0;
+  chatOf = a.id;
   const col = ST[a.status];
   const live = a.status !== 'done';
-  const q = a.question, p = a.plan;
   const armedStop = armed.get('stop') === a.id, armedAbort = armed.get('abort') === a.id;
+  const title = a.title || t('untitledSession');
+  const running = a.subs.filter(s => s.status === 'run').length;
+  const subTokens = a.subs.reduce((n, s) => n + (s.tokens || 0), 0);
+  const subsSum = [running ? t('subsWorking', { n: running }) : '', tokensText(subTokens)].filter(Boolean).join(' · ');
   panel.innerHTML = `
-    <button class="btn ghost close" data-act="close" aria-label="${esc(t('close'))}">✕</button>
-    <div class="top">
-    <div class="head">
-    <h2><span class="dot" style="color:${col}"></span><span class="name" title="${esc(a.title || t('untitledSession'))}">${esc(a.title || t('untitledSession'))}</span></h2>
-    <div class="task" title="${esc(taskOf(a))}">${esc(taskOf(a))}</div>
-    <span class="status" style="color:${col}">${esc(needLabel(a))}${a.active ? ' · ' + esc(t('thisSession')) : ''}</span>
-    <div class="meta" style="margin-top:10px"><span>${esc(modelLine(a))}</span></div>
-    ${a.child ? `<div class="meta">${esc(t('inSession', { title: agents.find(x => x.id === a.parent)?.title || t('untitledSession') }))}</div>` : ''}
+    <div class="hd"><h2 title="${esc(title)}">${esc(title)}</h2><button class="btn ghost icon" data-act="close" aria-label="${esc(t('close'))}">✕</button></div>
+    <div class="sh"><span class="st ${a.status === 'run' ? 'live' : ''}" style="color:${col}"><span class="dot"></span>${esc(needLabel(a))}${a.active ? ' · ' + esc(t('thisSession')) : ''}</span><span title="${esc(modelLine(a))}">${esc(modelLine(a))}</span></div>
+    ${a.child ? `<div class="sub-of">${esc(t('inSession', { title: agents.find(x => x.id === a.parent)?.title || t('untitledSession') }))}</div>` : ''}
+    <div class="chat">${chatHtml(a)}</div>
+    <div class="comp">${composer(a)}</div>
+    <div class="subs"><div class="fold ${subsOpen ? 'open' : ''}" data-act="subs" role="button" tabindex="0" aria-expanded="${subsOpen}"><span class="caret">▸</span>${esc(t('subagentsHeading', { n: a.subs.length }))}${subsSum ? `<span class="sum" title="${esc(t('tokensAtLeastHint'))}">${esc(subsSum)}</span>` : ''}</div>
+      ${subsOpen ? `<div class="sublist">${a.subs.length ? a.subs.map(subRow).join('') : `<div class="empty">${esc(t('noSubagents'))}</div>`}</div>` : ''}
     </div>
-
-
-    ${q?.requestId ? askForm(a, q) : ''}
-    ${q && !q.requestId ? `<div class="section"><h4>${esc(t('questionForYou'))}</h4>
-      <div class="ask">${q.ctx ? `<div class="ctx">${esc(q.ctx)}</div>` : ''}<p>${esc(q.q)}</p>
-        ${q.opts?.length ? `<div class="chips">${q.opts.map(o => `<span>${esc(o)}</span>`).join('')}</div>` : ''}
-        ${q.more ? `<div class="note">${esc(plural(q.more, 'moreQuestionsOne', 'moreQuestionsMany'))}</div>` : ''}
-        <div class="row"><button class="btn primary" data-act="open">${esc(t('answerInSession'))}</button></div>
-        <div class="note">${esc(t('answerNote'))}</div>
-      </div></div>` : ''}
-
-    ${a.permission ? permissionCard(a.permission) : ''}
-
-    ${a.reply ? `<div class="section"><h4>${esc(t('waitingReply'))}</h4>
-      <div class="ask">${a.replyContext ? `<div class="ctx">${esc(a.replyContext)}</div>` : ''}<p>${esc(a.reply)}</p>
-        <div class="note">${esc(t('replyNote'))}</div>
-      </div></div>` : ''}
-
-    ${p ? `<div class="section"><h4>${esc(t(p.kind === 'goal' ? 'goalWaiting' : 'planWaiting'))}</h4>
-      <div class="ask"><p>${esc(p.title || t(p.kind === 'goal' ? 'goalReady' : 'planReady'))}</p>${p.question ? `<div class="note">${esc(p.question)}</div>` : ''}
-        <div class="row"><button class="btn primary" data-act="approve">${esc(t('approve'))}</button><button class="btn danger" data-act="reject">${esc(t('reject'))}</button><button class="btn" data-act="open">${esc(t('reviewInSession'))}</button></div>
-        <div class="note">${esc(t('approveNote'))}</div>
-      </div></div>` : ''}
-
-    ${!a.child ? `<div class="section"><h4>${esc(t(a.reply ? 'replyToAgent' : live ? 'messageAgent' : 'continueSession'))}</h4>
-      <textarea id="draft" placeholder="${esc(t('draftPlaceholder'))}">${esc(draft)}</textarea>
-      <div class="sendrow">${sendNote(a)}<button class="btn primary" data-act="send">${esc(t('sendToAgent'))}<kbd>⌘↵</kbd></button></div>
-      ${a.queued?.length ? `<div class="queued"><h4>${esc(t('queuedHeading', { n: a.queued.length }))}</h4>${a.queued.map((x, i) => `<div title="${esc(x.text)}"><b>${esc(t('queuedNo', { n: i + 1 }))}</b>${esc(x.text)}</div>`).join('')}</div>` : ''}</div>` : ''}
-
-    <div class="section"><h4>${esc(t('intervene'))}</h4>
-      <div class="actions">
-        <button class="btn" data-act="open">${esc(t('openSession'))}</button>
-        ${a.child ? '' : `<button class="btn danger ${armedStop ? 'confirm' : ''}" data-act="stop" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedStop ? 'confirmStop' : 'stop'))}</button>
-        <button class="btn danger ${armedAbort ? 'confirm' : ''}" data-act="abort" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedAbort ? 'confirmAbort' : 'abort'))}</button>`}
-      </div>
-      <div class="note">${esc(t(a.child ? 'childNote' : 'stopNote'))}</div></div>
-
-    </div>
-
-    <div class="body ${hasOpen ? 'hasopen' : ''}">
-    <div class="section subs ${subsOpen ? 'open' : ''}"><h4 class="fold ${subsOpen ? 'open' : ''}" data-act="subs" role="button" tabindex="0" aria-expanded="${subsOpen}"><span class="caret">▸</span>${esc(t('subagentsHeading', { n: a.subs.length }))}</h4>
-      ${subsOpen ? `<div class="scroll">${a.subs.length ? a.subs.map(s => `<div class="sub ${selectedSub === s.id ? 'hl' : ''}">
-          <span class="dot" style="color:${ST[s.status] || '#6b7080'}"></span>
-          <div class="n">${esc(s.role || t('subagent'))}<small>${esc(s.description || '')}</small>${modelLine(s) ? `<small>${esc(modelLine(s))}</small>` : ''}<small>${esc(statusLabel(s.status))}${s.toolCalls ? ` · ${esc(t('toolCalls', { n: s.toolCalls }))}` : ''}${s.lastTool ? ` · ${esc(t('lastTool', { tool: s.lastTool }))}` : ''}${s.tokens > 0 ? ` · <span title="${esc(t('tokensAtLeastHint'))}">${esc(t('tokensAtLeast', { tokens: tokensText(s.tokens) }))}</span>` : ''}</small></div>
-        </div>`).join('') : `<div class="empty">${esc(t('noSubagents'))}</div>`}</div>` : ''}
-    </div>
-    <div class="section activity ${logOpen ? 'open' : ''}"><h4 class="fold ${logOpen ? 'open' : ''}" data-act="log" role="button" tabindex="0" aria-expanded="${logOpen}"><span class="caret">▸</span>${esc(t('activityHeading', { n: (a.log || []).length }))}</h4>
-      ${logOpen ? `<div class="log scroll">${(a.log || []).map(l => `<div class="${l.kind === 'you' ? 'you' : ''}"><time>${clock(l.t)}</time>${esc(logLine(l))}</div>`).join('') || `<div class="empty">${esc(t('nothingYet'))}</div>`}</div>` : ''}
-    </div>
+    <div class="ft" role="group" aria-label="${esc(t('intervene'))}"><button class="btn" data-act="open">${esc(t('openSession'))}</button><span class="grow"></span>
+      ${a.child ? '' : `<button class="btn danger ${armedStop ? 'confirm' : ''}" data-act="stop" title="${esc(t('stopNote'))}" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedStop ? 'confirmStop' : 'stop'))}</button>
+      <button class="btn danger ${armedAbort ? 'confirm' : ''}" data-act="abort" title="${esc(t('stopNote'))}" ${live && !a.reply ? '' : 'disabled'}>${esc(t(armedAbort ? 'confirmAbort' : 'abort'))}</button>`}
     </div>`;
   panel.classList.add('open');
+  const chat = panel.querySelector('.chat');
+  chat.scrollTop = stick ? chat.scrollHeight : chatScroll;
   const restore = (sel, top) => { const el = panel.querySelector(sel); if (el) el.scrollTop = top; };
-  restore('.log', logScroll); restore('.subs .scroll', subsScroll); restore('.top', topScroll);
+  restore('.sublist', subsScroll); restore('.comp', compScroll);
   if (revealSub) { revealSub = false; panel.querySelector('.sub.hl')?.scrollIntoView({ block: 'nearest' }); }
 
   const ta = panel.querySelector('#draft');
@@ -1398,23 +1378,56 @@ function renderPanel() {
   }
   panel.querySelectorAll('[data-act]').forEach(b => b.onclick = () => onAction(a, b.dataset.act));
   panel.querySelectorAll('.step').forEach(b => b.onclick = () => goStep(a, +b.dataset.step));
-  panel.querySelectorAll('.opt').forEach(b => b.onclick = () => pickOption(a, +b.dataset.q, +b.dataset.o));
+  panel.querySelectorAll('.li').forEach(b => b.onclick = () => pickOption(a, +b.dataset.q, +b.dataset.o));
   panel.querySelectorAll('input.other').forEach(el => {
     el.oninput = () => { const d = answerDraft(a.question); if (d[+el.dataset.q]) d[+el.dataset.q].text = el.value; };
-    // Enter goes to the next question, and sends the answers on the last one
     el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); onAction(a, +el.dataset.q < a.question.questions.length - 1 ? 'next' : 'answer'); } };
   });
-  if (focusedAns) { const el = panel.querySelector('#' + focusedAns); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   panel.querySelectorAll('.fold').forEach(f => f.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAction(a, f.dataset.act); } }));
 }
 
-// the outcome of your last message per agent, shown next to the send button
-const lastSend = new Map(); // agent id → { kind: 'sent' | 'queued', t }
-function sendNote(a) {
-  const s = lastSend.get(a.id);
-  if (!s) return '<span></span>';
-  return `<span class="${s.kind === 'sent' ? 'ok' : 'wait'}">${esc(t(s.kind === 'sent' ? 'sentAt' : 'queuedAt', { time: clock(s.t).slice(0, 5) }))}</span>`;
+/** The chat: your messages right, the agent's left, oldest first; three dots while it works. */
+function chatHtml(a) {
+  const log = [...(a.log || [])].reverse();
+  const msgs = log.map(l => {
+    const kind = l.kind === 'you' ? 'you' : l.kind === 'ask' ? 'ask' : 'say';
+    const text = l.kind === 'ask' ? logLine(l) : l.text || '';
+    return `<div class="msg ${kind}">${esc(text)}${l.t ? `<time>${clock(l.t).slice(0, 5)}</time>` : ''}</div>`;
+  }).join('');
+  const typing = a.status === 'run' ? '<div class="typing" aria-label="' + esc(t('status_run')) + '"><i></i><i></i><i></i></div>' : '';
+  return msgs || typing ? msgs + typing : `<div class="empty">${esc(t('nothingYet'))}</div>`;
 }
+
+/** What sits under the chat: the card that waits on you, else the message box. */
+function composer(a) {
+  const q = a.question, p = a.plan;
+  if (q?.requestId) return askForm(a, q);
+  if (q) return `<div class="card q"><h5><span>${esc(t('questionForYou'))}</span></h5>${q.ctx ? `<div class="ctx">${esc(q.ctx)}</div>` : ''}<p>${esc(q.q)}</p>
+    ${q.opts?.length ? `<div class="chips">${q.opts.map(o => `<span>${esc(o)}</span>`).join('')}</div>` : ''}
+    ${q.more ? `<div class="note">${esc(plural(q.more, 'moreQuestionsOne', 'moreQuestionsMany'))}</div>` : ''}
+    <div class="cardft"><span class="grow note" style="margin:0">${esc(t('answerNote'))}</span><button class="btn primary" data-act="open">${esc(t('answerInSession'))}</button></div></div>`;
+  if (a.permission) return permissionCard(a.permission);
+  if (p) return `<div class="card"><h5><span>${esc(t(p.kind === 'goal' ? 'goalWaiting' : 'planWaiting'))}</span></h5>
+    <p>${esc(p.title || t(p.kind === 'goal' ? 'goalReady' : 'planReady'))}</p>${p.question ? `<div class="note">${esc(p.question)}</div>` : ''}
+    <div class="cardft"><button class="lnk danger" data-act="reject">${esc(t('reject'))}</button><span class="grow"></span><button class="btn ghost" data-act="open">${esc(t('reviewInSession'))}</button><button class="btn primary" data-act="approve" title="${esc(t('approveNote'))}">${esc(t('approve'))}</button></div></div>`;
+  if (a.child) return `<div class="note" style="margin:0">${esc(t('childNote'))}</div>`;
+  const reply = a.reply ? `<div class="card plain"><h5><span>${esc(t('waitingReply'))}</span></h5>${a.replyContext ? `<div class="ctx">${esc(a.replyContext)}</div>` : ''}<p style="margin:0">${esc(a.reply)}</p></div>` : '';
+  const queued = a.queued?.length ? `<div class="queued">${a.queued.map((x, i) => `<div title="${esc(x.text)}"><b>${esc(t('queuedNo', { n: i + 1 }))}</b>${esc(x.text)}</div>`).join('')}</div>` : '';
+  const hint = t(a.reply ? 'replyToAgent' : a.status !== 'done' ? 'messageAgent' : 'continueSession');
+  return `${reply}${queued}<div class="box"><textarea id="draft" rows="2" placeholder="${esc(hint)}…" aria-label="${esc(hint)}">${esc(draft)}</textarea>
+    <div class="bar"><button class="btn primary" data-act="send" title="⌘↵">${esc(t('send'))}</button></div></div>`;
+}
+
+/** A subagent: role · task, then status · tools called · current tool; its tokens on the right. */
+function subRow(s) {
+  const facts = [statusLabel(s.status), s.toolCalls ? t('toolCalls', { n: s.toolCalls }) : '', s.status === 'run' ? s.lastTool : ''].filter(Boolean).join(' · ');
+  return `<div class="sub ${selectedSub === s.id ? 'hl' : ''}">
+    <span class="dot" style="color:${ST[s.status] || '#6b7080'}"></span>
+    <div class="n"><div title="${esc(s.description || '')}">${esc(s.role || t('subagent'))}${s.description ? ` <span>· ${esc(s.description)}</span>` : ''}</div><small>${esc(facts)}</small></div>
+    ${s.tokens > 0 ? `<span class="tok" title="${esc(t('tokensAtLeastHint'))}">${esc(tokensText(s.tokens))}</span>` : ''}
+  </div>`;
+}
+
 async function send(a) {
   const text = draft.trim();
   if (!text) return;
@@ -1422,11 +1435,8 @@ async function send(a) {
   document.getElementById('draft')?.blur(); // the field lets go at once; the drawer stays open
   renderPanel();
   const r = await act(a, { action: 'send', text }, YOU_SIGNAL);
-  if (r?.ok) {
-    const queued = r.delivery === 'queued';
-    lastSend.set(a.id, { kind: queued ? 'queued' : 'sent', t: Date.now() });
-    toast(t(queued ? 'toastQueued' : 'toastSent'));
-  } else if (!draft) draft = text; // not taken: give the text back
+  if (r?.ok) toast(t(r.delivery === 'queued' ? 'toastQueued' : 'toastSent'));
+  else if (!draft) draft = text; // not taken: give the text back
   if (selected === a.id) renderPanel();
 }
 // queued messages that went out (or could not) since the last look: say so once
@@ -1438,14 +1448,14 @@ function announce(events) {
     const title = agents.find(x => x.id === e.sessionId)?.title || t('untitledSession');
     toast(e.kind === 'delivered' ? t('toastDelivered', { title }) : t('toastUndelivered', { title, error: e.message || t('toastFailed') }));
     if (e.kind !== 'delivered') continue;
-    lastSend.set(e.sessionId, { kind: 'sent', t: e.t });
     const a = agents.find(x => x.id === e.sessionId);
     if (a) fire(a, YOU_SIGNAL);
   }
 }
 
 // ---------- question cards and permission prompts ----------
-// your answers so far, per open question card: per question the picked options and typed text
+// your answers so far, per open question card: per question the picked options (and, for a
+// question without options, the typed text)
 const answerDrafts = new Map(); // requestId → [{ values: [], text: '' }]
 function answerDraft(q) {
   let d = answerDrafts.get(q.requestId);
@@ -1459,16 +1469,15 @@ const hasAnswer = x => x.values.length > 0 || !!x.text.trim();
 function askForm(a, q) {
   const d = answerDraft(q);
   const i = stepOf(q), n = q.questions.length, x = q.questions[i], last = i === n - 1;
-  return `<div class="section"><h4>${esc(t('questionForYou'))}</h4>
-    <div class="ask">${q.ctx ? `<div class="ctx">${esc(q.ctx)}</div>` : ''}
-      ${q.agentName ? `<div class="note" style="margin:0 0 8px">${esc(t('askedBySub', { agent: q.agentName }))}</div>` : ''}
-      ${n > 1 ? `<div class="steps"><span class="of">${esc(t('stepOf', { i: i + 1, n }))}</span>${q.questions.map((_, k) => `<button class="step ${k === i ? 'cur' : hasAnswer(d[k]) ? 'done' : ''}" data-step="${k}" aria-label="${esc(t('stepOf', { i: k + 1, n }))}" ${k === i ? 'aria-current="step"' : ''}>${k + 1}</button>`).join('')}</div>` : ''}
-      <p>${esc(x.q)}${x.multi ? ` <span class="note">· ${esc(t('pickMany'))}</span>` : ''}</p>
-      ${x.opts.length ? `<div class="opts">${x.opts.map((o, k) => `<button class="opt ${d[i].values.includes(o.label) ? 'on' : ''}" data-q="${i}" data-o="${k}" ${o.description ? `title="${esc(o.description)}"` : ''}>${esc(o.label)}</button>`).join('')}</div>` : ''}
-      <input class="other" id="ans-${i}" data-q="${i}" placeholder="${esc(t('otherAnswer'))}" value="${esc(d[i].text)}" />
-      <div class="row">${i > 0 ? `<button class="btn" data-act="prev">${esc(t('prevQuestion'))}</button>` : ''}<button class="btn primary" data-act="${last ? 'answer' : 'next'}">${esc(t(last ? 'submitAnswer' : 'nextQuestion'))}</button><button class="btn danger" data-act="decline">${esc(t('declineAsk'))}</button><button class="btn" data-act="open">${esc(t('openSession'))}</button></div>
-      <div class="note">${esc(t('hostConfirms'))}</div>
-    </div></div>`;
+  const nav = n > 1 ? `<span class="nav"><button class="btn ghost icon" data-act="prev" aria-label="${esc(t('prevQuestion'))}" ${i > 0 ? '' : 'disabled'}>‹</button>${q.questions.map((_, k) => `<button class="step ${k === i ? 'cur' : hasAnswer(d[k]) ? 'done' : ''}" data-step="${k}" aria-label="${esc(t('stepOf', { i: k + 1, n }))}" ${k === i ? 'aria-current="step"' : ''}>${k + 1}</button>`).join('')}<button class="btn ghost icon" data-act="next" aria-label="${esc(t('nextQuestion'))}" ${last ? 'disabled' : ''}>›</button></span>` : '';
+  const who = q.agentName ? `${t('questionForYou')} · ${q.agentName}` : t('questionForYou');
+  return `<div class="card q"><h5><span title="${q.agentName ? esc(t('askedBySub', { agent: q.agentName })) : ''}">${esc(who)}</span>${nav}</h5>
+    ${q.ctx ? `<div class="ctx">${esc(q.ctx)}</div>` : ''}
+    <p>${esc(x.q)}${x.multi ? ` <span class="note">· ${esc(t('pickMany'))}</span>` : ''}</p>
+    ${x.opts.length ? `<div class="list" role="${x.multi ? 'group' : 'radiogroup'}">${x.opts.map((o, k) => { const on = d[i].values.includes(o.label); return `<button class="li ${x.multi ? 'multi' : ''} ${on ? 'on' : ''}" data-q="${i}" data-o="${k}" role="${x.multi ? 'checkbox' : 'radio'}" aria-checked="${on}"><i></i><span>${esc(o.label)}${o.description ? `<small>${esc(o.description)}</small>` : ''}</span></button>`; }).join('')}</div>`
+      : `<input class="other" id="ans-${i}" data-q="${i}" placeholder="${esc(t('otherAnswer'))}" value="${esc(d[i].text)}" />`}
+    <div class="cardft"><button class="lnk danger" data-act="decline">${esc(t('declineAsk'))}</button><span class="grow"></span><button class="btn primary" data-act="${last ? 'answer' : 'next'}" title="${esc(t('hostConfirms'))}">${esc(t(!last ? 'nextQuestion' : n > 1 ? 'submitAnswers' : 'submitAnswer'))}</button></div>
+  </div>`;
 }
 /** Show question `i` of the open card. */
 function goStep(a, i) {
@@ -1478,15 +1487,12 @@ function goStep(a, i) {
   renderPanel();
 }
 function permissionCard(p) {
-  return `<div class="section"><h4>${esc(t('permissionNeeded'))}</h4>
-    <div class="ask">
-      ${p.agentName ? `<div class="note" style="margin:0 0 8px">${esc(t('askedBySub', { agent: p.agentName }))}</div>` : ''}
-      <p>${esc(t('allowPrompt', { tool: p.tool }))}<span class="risk ${esc(p.risk)}">${esc(t('risk_' + p.risk))}</span></p>
-      ${p.reason ? `<div class="ctx">${esc(p.reason)}</div>` : ''}
-      ${p.args ? `<pre class="args">${esc(p.args)}</pre>` : ''}
-      <div class="row"><button class="btn primary" data-act="allow-once">${esc(t('allowOnce'))}</button><button class="btn" data-act="allow-session">${esc(t('allowSession'))}</button><button class="btn danger" data-act="deny">${esc(t('deny'))}</button><button class="btn" data-act="open">${esc(t('openSession'))}</button></div>
-      <div class="note">${esc(t('hostConfirms'))}</div>
-    </div></div>`;
+  return `<div class="card"><h5><span>${esc(p.agentName ? `${t('permissionNeeded')} · ${p.agentName}` : t('permissionNeeded'))}</span></h5>
+    <p>${esc(t('allowPrompt', { tool: p.tool }))}<span class="risk ${esc(p.risk)}">${esc(t('risk_' + p.risk))}</span></p>
+    ${p.reason ? `<div class="ctx">${esc(p.reason)}</div>` : ''}
+    ${p.args ? `<pre class="args">${esc(p.args)}</pre>` : ''}
+    <div class="cardft"><button class="lnk danger" data-act="deny">${esc(t('deny'))}</button><span class="grow"></span><button class="btn ghost" data-act="allow-session" title="${esc(t('hostConfirms'))}">${esc(t('allowSession'))}</button><button class="btn primary" data-act="allow-once" title="${esc(t('hostConfirms'))}">${esc(t('allowOnce'))}</button></div>
+  </div>`;
 }
 function pickOption(a, i, k) {
   const q = a.question, x = q?.questions?.[i], o = x?.opts?.[k];
@@ -1495,7 +1501,7 @@ function pickOption(a, i, k) {
   const on = d.values.includes(o.label);
   d.values = x.multi ? (on ? d.values.filter(v => v !== o.label) : [...d.values, o.label]) : (on ? [] : [o.label]);
   // picking the answer to a single-choice question moves on to the next question
-  if (!x.multi && !on && !d.text.trim() && i < q.questions.length - 1) return goStep(a, i + 1);
+  if (!x.multi && !on && i < q.questions.length - 1) return goStep(a, i + 1);
   renderPanel();
 }
 async function answer(a, decline) {
@@ -1521,7 +1527,6 @@ function onAction(a, k) {
     if (!a.permission?.requestId) return;
     return act(a, { action: 'permission', requestId: a.permission.requestId, decision: k }, k === 'deny' ? '#ff6b9a' : YOU_SIGNAL, t(k === 'deny' ? 'toastDenied' : 'toastAllowed'));
   }
-  if (k === 'log') { logOpen = !logOpen; return renderPanel(); }
   if (k === 'subs') { subsOpen = !subsOpen; return renderPanel(); }
   if (k === 'open') return act(a, { action: 'open' });
   if (k === 'send') return send(a);
