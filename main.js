@@ -853,7 +853,7 @@ function pollSoon() {
 }
 
 // ---------- actions from the drawer ----------
-async function act({ action, sessionId, text, proposal, decision, requestId, answers }) {
+async function act({ action, sessionId, text, proposal, decision, requestId, answers, queueId }) {
   const id = str(sessionId);
   if (!id) return { ok: false, message: "sessionId required" };
   switch (action) {
@@ -875,6 +875,16 @@ async function act({ action, sessionId, text, proposal, decision, requestId, ans
       // your reply answers the agent's question: it is working again, not waiting for you
       settle(id, { reply: null, status: "run" });
       return { ok: true, delivery: "sent" };
+    }
+    case "unqueue": {
+      // take back a message still waiting in the line; one already on its way cannot be
+      const q = outbox.get(id);
+      const i = q ? q.findIndex((x) => x.id === str(queueId)) : -1;
+      if (i < 0 || q[i].sending) return { ok: false, code: "not_queued", message: "This message is no longer queued" };
+      q.splice(i, 1);
+      if (!q.length) outbox.delete(id);
+      publishQueues();
+      return { ok: true };
     }
     case "plan": {
       const p = proposal ?? {};
@@ -946,17 +956,20 @@ async function deliverQueued(id) {
   const item = q?.[0];
   if (!item) return false;
   let sent = false;
+  item.sending = true; // on its way: it can no longer be taken back
+  const drop = () => { const i = q.indexOf(item); if (i >= 0) q.splice(i, 1); };
   try {
     await op("agent/prompt", [{ sessionId: id, content: item.text }]);
-    q.shift();
+    drop();
     sent = true;
     pushEvent({ kind: "delivered", sessionId: id, text: item.text });
   } catch (error) {
+    item.sending = false;
     if (isBusyError(error)) return false; // the turn is not over after all: try again later
-    q.shift();
+    drop();
     pushEvent({ kind: "failed", sessionId: id, text: item.text, message: str(error?.message ?? error) });
   }
-  if (!q.length) outbox.delete(id);
+  if (!q.length && outbox.get(id) === q) outbox.delete(id);
   return sent;
 }
 
@@ -969,7 +982,7 @@ function pushEvent(e) {
 function publishQueues() {
   model = { ...model, agents: withQueues(model.agents), events };
 }
-const withQueues = (agents) => agents.map((a) => (a.child ? a : { ...a, queued: (outbox.get(a.id) ?? []).map((x) => ({ ...x })) }));
+const withQueues = (agents) => agents.map((a) => (a.child ? a : { ...a, queued: (outbox.get(a.id) ?? []).map(({ id, text, t }) => ({ id, text, t })) }));
 
 /** Reflect an action in the model at once; the next poll confirms it. */
 function settle(id, patch) {

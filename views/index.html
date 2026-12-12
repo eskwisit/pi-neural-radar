@@ -67,8 +67,11 @@
   .box textarea::placeholder, input.other::placeholder { color: #4a4a54; }
   .box .bar { display: flex; justify-content: flex-end; margin-top: 4px; }
   .queued { margin: 0 0 8px; }
-  .queued div { color: var(--muted); font-size: 11.5px; padding: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .queued div b { color: #f5c76b; font-weight: 500; margin-right: 6px; }
+  .queued div { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11.5px; padding: 2px 0; }
+  .queued div b { color: #f5c76b; font-weight: 500; }
+  .queued div span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queued div .lnk { padding: 0 4px; font-size: 11px; line-height: 1; }
+  .queued div .lnk:hover { color: #ff9ab5; }
   .card { border: 1px solid rgba(255,201,102,.35); background: rgba(255,201,102,.05); border-radius: 12px; padding: 12px; }
   .card.q { border-color: rgba(255,107,154,.4); background: rgba(255,107,154,.05); }
   .card.plain { border-color: var(--line); background: rgba(255,255,255,.03); }
@@ -258,6 +261,9 @@ const COPY = {
     toastDelivered: 'Queued message sent to {title}',
     toastUndelivered: 'Queued message not sent to {title}: {error}',
     err_queue_full: 'Too many queued messages for this agent',
+    unqueue: 'Remove from queue',
+    toastUnqueued: 'Queued message removed',
+    err_not_queued: 'This message is no longer queued',
     toastApproved: 'Plan approved',
     toastRejected: 'Plan rejected',
     toastStop: 'Stop requested',
@@ -360,6 +366,9 @@ const COPY = {
     toastDelivered: '排队的消息已发送给 {title}',
     toastUndelivered: '排队的消息未能发送给 {title}：{error}',
     err_queue_full: '此智能体排队的消息过多',
+    unqueue: '从队列中移除',
+    toastUnqueued: '已移除排队的消息',
+    err_not_queued: '此消息已不在队列中',
     toastApproved: '计划已批准',
     toastRejected: '计划已拒绝',
     toastStop: '已请求停止',
@@ -1392,6 +1401,7 @@ function renderPanel() {
     if (focused) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
   }
   panel.querySelectorAll('[data-act]').forEach(b => b.onclick = () => onAction(a, b.dataset.act));
+  panel.querySelectorAll('[data-unq]').forEach(b => b.onclick = () => unqueue(a, b.dataset.unq));
   panel.querySelectorAll('.step').forEach(b => b.onclick = () => goStep(a, +b.dataset.step));
   panel.querySelectorAll('.li').forEach(b => b.onclick = () => pickOption(a, +b.dataset.q, +b.dataset.o));
   panel.querySelectorAll('input.other').forEach(el => {
@@ -1427,7 +1437,7 @@ function composer(a) {
     <div class="cardft"><button class="lnk danger" data-act="reject">${esc(t('reject'))}</button><span class="grow"></span><button class="btn ghost" data-act="open">${esc(t('reviewInSession'))}</button><button class="btn primary" data-act="approve" title="${esc(t('approveNote'))}">${esc(t('approve'))}</button></div></div>`;
   if (a.child) return `<div class="note" style="margin:0">${esc(t('childNote'))}</div>`;
   const reply = a.reply ? `<div class="card plain"><h5><span>${esc(t('waitingReply'))}</span></h5>${a.replyContext ? `<div class="ctx">${esc(a.replyContext)}</div>` : ''}<p style="margin:0">${esc(a.reply)}</p></div>` : '';
-  const queued = a.queued?.length ? `<div class="queued">${a.queued.map((x, i) => `<div title="${esc(x.text)}"><b>${esc(t('queuedNo', { n: i + 1 }))}</b>${esc(x.text)}</div>`).join('')}</div>` : '';
+  const queued = a.queued?.length ? `<div class="queued">${a.queued.map((x, i) => `<div><b>${esc(t('queuedNo', { n: i + 1 }))}</b><span title="${esc(x.text)}">${esc(x.text)}</span><button class="lnk" data-unq="${esc(x.id)}" title="${esc(t('unqueue'))}" aria-label="${esc(t('unqueue'))}">✕</button></div>`).join('')}</div>` : '';
   const hint = t(a.reply ? 'replyToAgent' : a.status !== 'done' ? 'messageAgent' : 'continueSession');
   return `${reply}${queued}<div class="box"><textarea id="draft" rows="2" placeholder="${esc(hint)}…" aria-label="${esc(hint)}">${esc(draft)}</textarea>
     <div class="bar"><button class="btn primary" data-act="send" title="⌘↵">${esc(t('send'))}</button></div></div>`;
@@ -1452,6 +1462,12 @@ async function send(a) {
   const r = await act(a, { action: 'send', text }, YOU_SIGNAL);
   if (r?.ok) toast(t(r.delivery === 'queued' ? 'toastQueued' : 'toastSent'));
   else if (!draft) draft = text; // not taken: give the text back
+  if (selected === a.id) renderPanel();
+}
+// take a waiting message back out of the line
+async function unqueue(a, queueId) {
+  const r = await act(a, { action: 'unqueue', queueId }, '#ff6b9a', t('toastUnqueued'));
+  if (r?.ok) a.queued = (a.queued || []).filter(x => x.id !== queueId);
   if (selected === a.id) renderPanel();
 }
 // queued messages that went out (or could not) since the last look: say so once
