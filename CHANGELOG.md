@@ -1,7 +1,7 @@
 # Changelog
 
-## 0.53.1
+## 0.53.2
 
 ### Fixes
 
-- **view:** put the send shortcut inside the send button (`6958b55`)
+- **view:** enlarge the send shortcut and set it on the label baseline (`e00d48f`)
