@@ -13,13 +13,12 @@ A live neural map of your PI-Desktop agents and their subagents, shown in the se
   latest turn fan around the session's own cluster. When subagents of an earlier turn still run,
   that turn gets its own main-agent cluster next to its session, with a link to it, and its
   subagents fan around it. It has the name of the agents it delegated to (their roles), or
-  "Main agent" when they have no role. Its drawer shows your message of that turn, its subagents and its
+  "Main agent" when they have no role. Its drawer shows your message of that turn and its
   activity. To send a message to it or stop it, open the session.
 - **Subagent fans widen.** Behind an agent with more than 3 subagents, the fan opens wider and
   further out so up to 6 subagents stay readable, and the agent stays far enough from the edge.
 - **Finished subagents fade away.** A subagent that is done or stopped stays on the radar for 2
-  seconds, fades out over 1.5 seconds, and the rest of the fan closes up. The drawer's
-  **Subagents** section still lists it.
+  seconds, fades out over 1.5 seconds, and the rest of the fan closes up.
 - **Every agent shows its tooltip.** The first line is what it works on now: the first line of
   your latest prompt that names a topic, so it follows the session when it changes subject (short
   go-aheads like "ok" or "build it" are skipped). The second line is its state, the number of
@@ -91,11 +90,6 @@ The drawer reads like the session's chat. From top to bottom:
   newest message unless you scroll up.
 - **Message box**, or in its place the card that waits for you (a question, a permission prompt, a
   plan).
-- **Subagents**, folded: each row shows the role and task, then its state, the number of tools it
-  called and, while it runs, its current tool, and on the right the tokens its transcript reports
-  so far without cache hits (a lower bound: the host does not record every model call of a
-  subagent in the transcript). An open list scrolls inside itself, so the drawer never scrolls.
-  Opening the drawer from a subagent unfolds Subagents on it.
 - **Footer**: **Open session** on the left, **Stop** (at the next safe point) and **Abort** (now)
   on the right; Stop and Abort ask for a second click.
 
