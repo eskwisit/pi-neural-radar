@@ -1,7 +1,7 @@
 # Changelog
 
-## 0.53.0
+## 0.53.1
 
-### Features
+### Fixes
 
-- **view:** show the send shortcut next to the drawer's send button (`7c04849`)
+- **view:** put the send shortcut inside the send button (`6958b55`)
