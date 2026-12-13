@@ -109,13 +109,13 @@ The drawer offers:
   your reply goes straight to it
 - **Approve / Reject** a Plan or Goal that is waiting for you, or **Review in session**. Approving
   runs it in the session's current permission mode
-- **Send** (⌘↵): an idle or finished agent gets the message at once and the session continues (the
-  box reads **Continue the session** on a finished one). A running agent cannot take a new turn,
-  so the message waits in a queue shown above the box and goes out when the turn ends, one per
-  turn. A notice says whether it was sent or queued and the drawer stays open; if the message is
-  not taken, your text comes back in the box. A notice also tells you when a queued message goes
-  out. Click **✕** on a queued message to remove it before it goes out. The queue lives in the
-  plugin: it is lost when the plugin reloads
+- **Send** (⌘↵ on macOS, Ctrl+↵ elsewhere; the shortcut shows next to the button): an idle or
+  finished agent gets the message at once and the session continues (the box reads **Continue the
+  session** on a finished one). A running agent cannot take a new turn, so the message waits in a
+  queue shown above the box and goes out when the turn ends, one per turn. A notice says whether it
+  was sent or queued and the drawer stays open; if the message is not taken, your text comes back in
+  the box. A notice also tells you when a queued message goes out. Click **✕** on a queued message
+  to remove it before it goes out. The queue lives in the plugin: it is lost when the plugin reloads
 
 ## Permissions
 
