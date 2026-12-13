@@ -1,15 +1,11 @@
 # Changelog
 
-## 0.51.0
+## 0.52.0
 
 ### Features
 
-- remove a queued message before it goes out (`e16f690`)
+- **view:** drop the subagents section from the drawer (`66a2418`)
 
 ### Documentation
 
-- **readme:** explain removing a queued message (`c5f79cd`)
-
-### Tests
-
-- **tests:** cover removing queued messages (`2c7e96a`)
+- **readme:** remove the drawer's subagents section (`46a0a0c`)
