@@ -64,7 +64,8 @@
   .box textarea { display: block; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit;
     resize: none; outline: none; min-height: 40px; max-height: 160px; padding: 0; }
   .box textarea::placeholder, input.other::placeholder { color: #4a4a54; }
-  .box .bar { display: flex; justify-content: flex-end; margin-top: 4px; }
+  .box .bar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }
+  .box .bar kbd { font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
   .queued { margin: 0 0 8px; }
   .queued div { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11.5px; padding: 2px 0; }
   .queued div b { color: #f5c76b; font-weight: 500; }
@@ -1401,8 +1402,10 @@ function composer(a) {
   const queued = a.queued?.length ? `<div class="queued">${a.queued.map((x, i) => `<div><b>${esc(t('queuedNo', { n: i + 1 }))}</b><span title="${esc(x.text)}">${esc(x.text)}</span><button class="lnk" data-unq="${esc(x.id)}" title="${esc(t('unqueue'))}" aria-label="${esc(t('unqueue'))}">✕</button></div>`).join('')}</div>` : '';
   const hint = t(a.reply ? 'replyToAgent' : a.status !== 'done' ? 'messageAgent' : 'continueSession');
   return `${reply}${queued}<div class="box"><textarea id="draft" rows="2" placeholder="${esc(hint)}…" aria-label="${esc(hint)}">${esc(draft)}</textarea>
-    <div class="bar"><button class="btn primary" data-act="send" title="⌘↵">${esc(t('send'))}</button></div></div>`;
+    <div class="bar"><kbd aria-hidden="true">${SEND_KEYS}</kbd><button class="btn primary" data-act="send" title="${SEND_KEYS}">${esc(t('send'))}</button></div></div>`;
 }
+
+const SEND_KEYS = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent) ? '⌘↵' : 'Ctrl+↵';
 
 async function send(a) {
   const text = draft.trim();
